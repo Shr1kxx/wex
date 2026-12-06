@@ -1,5 +1,5 @@
--- Wexside Liquid Glass | Author: Shrikxx | Swill Way
--- Полная переработка: Liquid Glass UI + иконка + оптимизация + приоритетный таргет
+-- Wexside Liquid Glass v1.2 | Author: Shrikxx | Swill Way
+-- Фиксы: Шестеренки (ZIndex), Кнопка (верхний правый угол), Оптимизация.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -7,7 +7,6 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CoreGui = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
@@ -19,12 +18,12 @@ local Camera = Workspace.CurrentCamera
 -- ==========================================
 local Theme = {
     Background   = Color3.fromRGB(14, 14, 20),
-    Glass        = Color3.fromRGB(30, 30, 45),
-    GlassLight   = Color3.fromRGB(40, 40, 60),
-    Element      = Color3.fromRGB(35, 35, 50),
-    ElementHover = Color3.fromRGB(50, 50, 70),
-    Accent       = Color3.fromRGB(138, 92, 246), -- Фиолетовый из лого
-    Accent2      = Color3.fromRGB(79, 70, 229),  -- Тёмно-синий
+    Glass        = Color3.fromRGB(25, 25, 35),
+    GlassLight   = Color3.fromRGB(35, 35, 50),
+    Element      = Color3.fromRGB(45, 45, 60),
+    ElementHover = Color3.fromRGB(60, 60, 80),
+    Accent       = Color3.fromRGB(138, 92, 246), 
+    Accent2      = Color3.fromRGB(79, 70, 229),  
     Text         = Color3.fromRGB(245, 245, 255),
     TextDim      = Color3.fromRGB(150, 150, 170),
     Success      = Color3.fromRGB(34, 197, 94),
@@ -62,14 +61,6 @@ local function gradient(parent, c1, c2, rot)
     return g
 end
 
--- Эффект Liquid Glass: размытие фона
-local function applyGlassBlur(parent, size)
-    local blur = Instance.new("BlurEffect")
-    blur.Size = size or 10
-    blur.Parent = Lighting
-    return blur
-end
-
 local function createScreenGui(name)
     local gui = Instance.new("ScreenGui")
     gui.Name = name
@@ -82,7 +73,7 @@ local function createScreenGui(name)
 end
 
 -- ==========================================
--- КАСТОМНАЯ ИКОНКА WEXSIDE (Векторная)
+-- КАСТОМНАЯ ИКОНКА WEXSIDE
 -- ==========================================
 local function createWexsideLogo(parent, size)
     local logoFrame = Instance.new("Frame")
@@ -90,37 +81,30 @@ local function createWexsideLogo(parent, size)
     logoFrame.BackgroundTransparency = 1
     logoFrame.Parent = parent
 
-    -- Верхний ромб
     local topDiamond = Instance.new("Frame")
     topDiamond.Size = UDim2.new(0.35, 0, 0.35, 0)
     topDiamond.Position = UDim2.new(0.325, 0, 0.05, 0)
     topDiamond.Rotation = 45
     topDiamond.BackgroundColor3 = Theme.Accent
     topDiamond.Parent = logoFrame
-    corner(topDiamond, 4)
-    gradient(topDiamond, Theme.Accent, Theme.Accent2, 45)
+    corner(topDiamond, 4); gradient(topDiamond, Theme.Accent, Theme.Accent2, 45)
 
-    -- Левый "W" угол
     local leftW = Instance.new("Frame")
     leftW.Size = UDim2.new(0.35, 0, 0.5, 0)
     leftW.Position = UDim2.new(0.1, 0, 0.3, 0)
     leftW.Rotation = -20
     leftW.BackgroundColor3 = Theme.Accent
     leftW.Parent = logoFrame
-    corner(leftW, 6)
-    gradient(leftW, Theme.Accent, Theme.Accent2, 90)
+    corner(leftW, 6); gradient(leftW, Theme.Accent, Theme.Accent2, 90)
 
-    -- Правый "W" угол
     local rightW = Instance.new("Frame")
     rightW.Size = UDim2.new(0.35, 0, 0.5, 0)
     rightW.Position = UDim2.new(0.55, 0, 0.3, 0)
     rightW.Rotation = 20
     rightW.BackgroundColor3 = Theme.Accent
     rightW.Parent = logoFrame
-    corner(rightW, 6)
-    gradient(rightW, Theme.Accent, Theme.Accent2, -90)
+    corner(rightW, 6); gradient(rightW, Theme.Accent, Theme.Accent2, -90)
 
-    -- Центральный соединитель
     local centerConn = Instance.new("Frame")
     centerConn.Size = UDim2.new(0.15, 0, 0.2, 0)
     centerConn.Position = UDim2.new(0.425, 0, 0.4, 0)
@@ -132,78 +116,62 @@ local function createWexsideLogo(parent, size)
 end
 
 -- ==========================================
--- ПРИВЕТСТВИЕ
+-- ЭФФЕКТ РАЗМЫТИЯ (BLUR)
 -- ==========================================
-local welcomeGui = createScreenGui("wexWelcome")
-local welcome = Instance.new("Frame")
-welcome.Size = UDim2.new(0, 340, 0, 70)
-welcome.Position = UDim2.new(0.5, -170, 0.08, 0)
-welcome.BackgroundColor3 = Theme.Glass
-welcome.BackgroundTransparency = 0.2
-welcome.Parent = welcomeGui
-corner(welcome, 12)
-stroke(welcome, Theme.Stroke, 1, 0.7)
-gradient(welcome, Theme.Accent, Theme.Accent2, 0)
-
-createWexsideLogo(welcome, 40).Position = UDim2.new(0, 15, 0.5, -20)
-
-local welcomeTitle = Instance.new("TextLabel")
-welcomeTitle.Size = UDim2.new(1, -80, 0, 22)
-welcomeTitle.Position = UDim2.new(0, 65, 0, 10)
-welcomeTitle.BackgroundTransparency = 1
-welcomeTitle.Text = "WEXSIDE"
-welcomeTitle.TextColor3 = Theme.Text
-welcomeTitle.Font = Enum.Font.GothamBold
-welcomeTitle.TextSize = 18
-welcomeTitle.TextXAlignment = Enum.TextXAlignment.Left
-welcomeTitle.Parent = welcome
-
-local welcomeSub = Instance.new("TextLabel")
-welcomeSub.Size = UDim2.new(1, -80, 0, 16)
-welcomeSub.Position = UDim2.new(0, 65, 0, 32)
-welcomeSub.BackgroundTransparency = 1
-welcomeSub.Text = "Добро пожаловать! Liquid Glass Edition."
-welcomeSub.TextColor3 = Theme.TextDim
-welcomeSub.Font = Enum.Font.Gotham
-welcomeSub.TextSize = 12
-welcomeSub.TextXAlignment = Enum.TextXAlignment.Left
-welcomeSub.Parent = welcome
-
-task.delay(4, function()
-    Tween:Create(welcome, TweenInfo.new(0.5), {BackgroundTransparency = 1}):Play()
-    Tween:Create(welcomeTitle, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
-    Tween:Create(welcomeSub, TweenInfo.new(0.5), {TextTransparency = 1}):Play()
-    task.wait(0.6)
-    welcomeGui:Destroy()
-end)
+local blurEffect = Instance.new("BlurEffect")
+blurEffect.Size = 0
+blurEffect.Parent = Lighting
 
 -- ==========================================
--- КНОПКА ВЫЗОВА (иконка Wexside)
+-- КНОПКА ВЫЗОВА (ПЕРЕНЕСЕНА НАВЕРХ)
 -- ==========================================
 local buttonGui = createScreenGui("wexButtonGui")
 local toggleButton = Instance.new("TextButton")
-toggleButton.Size = UDim2.new(0, 64, 0, 64)
-toggleButton.Position = UDim2.new(1, -90, 1, -90)
+-- Позиция изменена: Правый верхний угол (отступ 20 пикселей от краев)
+toggleButton.Size = UDim2.new(0, 54, 0, 54)
+toggleButton.Position = UDim2.new(1, -74, 0, 20) 
 toggleButton.BackgroundColor3 = Theme.Glass
 toggleButton.BackgroundTransparency = 0.2
 toggleButton.Text = ""
 toggleButton.AutoButtonColor = false
+toggleButton.Active = true
 toggleButton.Parent = buttonGui
-corner(toggleButton, 32)
+corner(toggleButton, 27)
 stroke(toggleButton, Theme.Accent, 2, 0.3)
 gradient(toggleButton, Theme.Accent, Theme.Accent2, 45)
 
-createWexsideLogo(toggleButton, 36).Position = UDim2.new(0.5, -18, 0.5, -18)
+createWexsideLogo(toggleButton, 30).Position = UDim2.new(0.5, -15, 0.5, -15)
+
+-- Перетаскивание кнопки (если мешает)
+local draggingBtn, dragStartBtn, startPosBtn
+toggleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingBtn = true
+        dragStartBtn = input.Position
+        startPosBtn = toggleButton.Position
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if draggingBtn and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStartBtn
+        toggleButton.Position = UDim2.new(startPosBtn.X.Scale, startPosBtn.X.Offset + delta.X, startPosBtn.Y.Scale, startPosBtn.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        draggingBtn = false
+    end
+end)
 
 toggleButton.MouseEnter:Connect(function()
-    Tween:Create(toggleButton, TweenInfo.new(0.15), {Size = UDim2.new(0, 68, 0, 68)}):Play()
+    Tween:Create(toggleButton, TweenInfo.new(0.15), {Size = UDim2.new(0, 58, 0, 58)}):Play()
 end)
 toggleButton.MouseLeave:Connect(function()
-    Tween:Create(toggleButton, TweenInfo.new(0.15), {Size = UDim2.new(0, 64, 0, 64)}):Play()
+    Tween:Create(toggleButton, TweenInfo.new(0.15), {Size = UDim2.new(0, 54, 0, 54)}):Play()
 end)
 
 -- ==========================================
--- ГЛАВНОЕ ОКНО (Liquid Glass)
+-- ГЛАВНОЕ ОКНО
 -- ==========================================
 local gui = createScreenGui("wexMain")
 gui.Enabled = false
@@ -242,18 +210,6 @@ logoText.TextSize = 16
 logoText.TextXAlignment = Enum.TextXAlignment.Left
 logoText.Parent = topBar
 
-local versionText = Instance.new("TextLabel")
-versionText.Size = UDim2.new(0, 80, 0, 20)
-versionText.Position = UDim2.new(1, -100, 0, 15)
-versionText.BackgroundTransparency = 1
-versionText.Text = "BETA v1.1"
-versionText.TextColor3 = Theme.TextDim
-versionText.Font = Enum.Font.Gotham
-versionText.TextSize = 10
-versionText.TextXAlignment = Enum.TextXAlignment.Right
-versionText.Parent = topBar
-
--- Кнопка закрытия (фикс)
 local closeBtn = Instance.new("TextButton")
 closeBtn.Size = UDim2.new(0, 24, 0, 24)
 closeBtn.Position = UDim2.new(1, -36, 0.5, -12)
@@ -268,6 +224,7 @@ corner(closeBtn, 6)
 closeBtn.MouseButton1Click:Connect(function()
     gui.Enabled = false
     toggleButton.Visible = true
+    Tween:Create(blurEffect, TweenInfo.new(0.3), {Size = 0}):Play()
 end)
 
 -- Левая панель (табы)
@@ -376,19 +333,20 @@ moduleContainer.BackgroundTransparency = 1
 moduleContainer.Parent = scrollFrame
 
 -- ==========================================
--- МОДАЛКА НАСТРОЕК
+-- МОДАЛКА НАСТРОЕК (ИСПРАВЛЕНА)
 -- ==========================================
 local settingsModal = Instance.new("Frame")
-settingsModal.Size = UDim2.new(0, 300, 0, 340)
-settingsModal.Position = UDim2.new(0.5, -150, 0.5, -170)
-settingsModal.BackgroundColor3 = Theme.Glass
-settingsModal.BackgroundTransparency = 0.1
+settingsModal.Size = UDim2.new(0, 280, 0, 320)
+settingsModal.Position = UDim2.new(0.5, -140, 0.5, -160)
+settingsModal.BackgroundColor3 = Theme.Background
+settingsModal.BackgroundTransparency = 0.05
 settingsModal.BorderSizePixel = 0
 settingsModal.Visible = false
-settingsModal.ZIndex = 10
+-- ZIndex выше, чтобы не сливалось с фоном
+settingsModal.ZIndex = 50 
 settingsModal.Parent = gui
-corner(settingsModal, 14); stroke(settingsModal, Theme.Accent, 1.5, 0.5)
-gradient(settingsModal, Theme.Glass, Theme.Background, 135)
+corner(settingsModal, 12); stroke(settingsModal, Theme.Accent, 1.5, 0.3)
+settingsModal.Active = true; settingsModal.Draggable = true
 
 local settingsTitle = Instance.new("TextLabel")
 settingsTitle.Size = UDim2.new(1, -50, 0, 30)
@@ -397,19 +355,21 @@ settingsTitle.BackgroundTransparency = 1
 settingsTitle.Text = "Настройки"
 settingsTitle.TextColor3 = Theme.Text
 settingsTitle.Font = Enum.Font.GothamBold
-settingsTitle.TextSize = 15
+settingsTitle.TextSize = 14
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
+settingsTitle.ZIndex = 51
 settingsTitle.Parent = settingsModal
 
 local settingsClose = Instance.new("TextButton")
-settingsClose.Size = UDim2.new(0, 28, 0, 28)
-settingsClose.Position = UDim2.new(1, -38, 0, 10)
+settingsClose.Size = UDim2.new(0, 24, 0, 24)
+settingsClose.Position = UDim2.new(1, -34, 0, 13)
 settingsClose.BackgroundColor3 = Theme.Danger
 settingsClose.Text = "✕"
 settingsClose.TextColor3 = Theme.Text
 settingsClose.Font = Enum.Font.GothamBold
 settingsClose.TextSize = 12
 settingsClose.AutoButtonColor = false
+settingsClose.ZIndex = 51
 settingsClose.Parent = settingsModal
 corner(settingsClose, 6)
 settingsClose.MouseButton1Click:Connect(function() settingsModal.Visible = false end)
@@ -421,15 +381,17 @@ settingsContent.BackgroundTransparency = 1
 settingsContent.ScrollBarThickness = 3
 settingsContent.ScrollBarImageColor3 = Theme.Accent
 settingsContent.CanvasSize = UDim2.new(0, 0, 0, 0)
+settingsContent.ZIndex = 51
 settingsContent.Parent = settingsModal
 
 -- ==========================================
--- КОМПОНЕНТЫ НАСТРОЕК (Glass)
+-- КОМПОНЕНТЫ НАСТРОЕК
 -- ==========================================
 local function createSlider(parent, text, min, max, default, callback)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -10, 0, 44)
     container.BackgroundTransparency = 1
+    container.ZIndex = 52
     container.Parent = parent
 
     local label = Instance.new("TextLabel")
@@ -440,6 +402,7 @@ local function createSlider(parent, text, min, max, default, callback)
     label.Font = Enum.Font.GothamMedium
     label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 52
     label.Parent = container
 
     local valueLabel = Instance.new("TextLabel")
@@ -450,21 +413,23 @@ local function createSlider(parent, text, min, max, default, callback)
     valueLabel.TextColor3 = Theme.Accent
     valueLabel.Font = Enum.Font.GothamBold
     valueLabel.TextSize = 12
+    valueLabel.ZIndex = 52
     valueLabel.Parent = container
 
     local bar = Instance.new("Frame")
     bar.Size = UDim2.new(1, 0, 0, 6)
     bar.Position = UDim2.new(0, 0, 0, 24)
     bar.BackgroundColor3 = Theme.Element
+    bar.ZIndex = 52
     bar.Parent = container
     corner(bar, 3)
 
     local fill = Instance.new("Frame")
     fill.Size = UDim2.new((default - min) / (max - min), 0, 1, 0)
     fill.BackgroundColor3 = Theme.Accent
+    fill.ZIndex = 52
     fill.Parent = bar
-    corner(fill, 3)
-    gradient(fill, Theme.Accent, Theme.Accent2, 0)
+    corner(fill, 3); gradient(fill, Theme.Accent, Theme.Accent2, 0)
 
     local dragging = false
     bar.InputBegan:Connect(function(input)
@@ -492,6 +457,7 @@ local function createCheckbox(parent, text, default, callback)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -10, 0, 30)
     container.BackgroundTransparency = 1
+    container.ZIndex = 52
     container.Parent = parent
 
     local label = Instance.new("TextLabel")
@@ -503,6 +469,7 @@ local function createCheckbox(parent, text, default, callback)
     label.Font = Enum.Font.GothamMedium
     label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 52
     label.Parent = container
 
     local box = Instance.new("TextButton")
@@ -514,6 +481,7 @@ local function createCheckbox(parent, text, default, callback)
     box.Font = Enum.Font.GothamBold
     box.TextSize = 11
     box.AutoButtonColor = false
+    box.ZIndex = 52
     box.Parent = container
     corner(box, 5)
 
@@ -529,6 +497,7 @@ local function createColorPicker(parent, text, default, callback)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -10, 0, 64)
     container.BackgroundTransparency = 1
+    container.ZIndex = 52
     container.Parent = parent
 
     local label = Instance.new("TextLabel")
@@ -539,6 +508,7 @@ local function createColorPicker(parent, text, default, callback)
     label.Font = Enum.Font.GothamMedium
     label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 52
     label.Parent = container
 
     local scroll = Instance.new("ScrollingFrame")
@@ -548,6 +518,7 @@ local function createColorPicker(parent, text, default, callback)
     scroll.CanvasSize = UDim2.new(0, 0, 0, 34)
     scroll.ScrollBarThickness = 2
     scroll.ScrollBarImageColor3 = Theme.Accent
+    scroll.ZIndex = 52
     scroll.Parent = container
 
     local colors = {
@@ -564,6 +535,7 @@ local function createColorPicker(parent, text, default, callback)
         btn.BackgroundColor3 = c
         btn.Text = ""
         btn.AutoButtonColor = false
+        btn.ZIndex = 53
         btn.Parent = scroll
         corner(btn, 6); stroke(btn, Theme.Stroke, 1, 0.3)
         btn.MouseButton1Click:Connect(function() callback(c) end)
@@ -575,6 +547,7 @@ local function createDropdown(parent, text, options, default, callback)
     local container = Instance.new("Frame")
     container.Size = UDim2.new(1, -10, 0, 44)
     container.BackgroundTransparency = 1
+    container.ZIndex = 52
     container.Parent = parent
 
     local label = Instance.new("TextLabel")
@@ -585,6 +558,7 @@ local function createDropdown(parent, text, options, default, callback)
     label.Font = Enum.Font.GothamMedium
     label.TextSize = 12
     label.TextXAlignment = Enum.TextXAlignment.Left
+    label.ZIndex = 52
     label.Parent = container
 
     local btn = Instance.new("TextButton")
@@ -596,6 +570,7 @@ local function createDropdown(parent, text, options, default, callback)
     btn.Font = Enum.Font.GothamMedium
     btn.TextSize = 12
     btn.AutoButtonColor = false
+    btn.ZIndex = 52
     btn.Parent = container
     corner(btn, 6)
 
@@ -606,7 +581,7 @@ local function createDropdown(parent, text, options, default, callback)
     drop.BackgroundTransparency = 0.1
     drop.BorderSizePixel = 0
     drop.Visible = false
-    drop.ZIndex = 5
+    drop.ZIndex = 60
     drop.Parent = container
     corner(drop, 6); stroke(drop, Theme.Stroke, 1, 0.7)
 
@@ -621,7 +596,7 @@ local function createDropdown(parent, text, options, default, callback)
         ob.Font = Enum.Font.GothamMedium
         ob.TextSize = 12
         ob.AutoButtonColor = false
-        ob.ZIndex = 6
+        ob.ZIndex = 61
         ob.Parent = drop
         ob.MouseEnter:Connect(function()
             Tween:Create(ob, TweenInfo.new(0.1), {BackgroundColor3 = Theme.ElementHover, BackgroundTransparency = 0}):Play()
@@ -640,7 +615,7 @@ local function createDropdown(parent, text, options, default, callback)
 end
 
 -- ==========================================
--- ФУНКЦИИ (с приоритетом таргета)
+-- ФУНКЦИИ
 -- ==========================================
 local functions = {
     Combat = {
@@ -648,7 +623,6 @@ local functions = {
             desc = "Приоритетный таргет: кого ударил — тот в фокусе.",
             settings = {radius = 30},
             enabled = false,
-            -- ПРИОРИТЕТНЫЙ ТАРГЕТ
             priorityTarget = nil,
             lastHitTime = 0
         },
@@ -673,15 +647,12 @@ local functions = {
 }
 
 -- ==========================================
--- РЕНДЕР СПИСКА (с оптимизацией кэша)
+-- РЕНДЕР СПИСКА
 -- ==========================================
-local cardCache = {}
-
 function updateModuleList()
     for _, child in ipairs(moduleContainer:GetChildren()) do
         if child:IsA("Frame") then child:Destroy() end
     end
-    cardCache = {}
 
     local tabFuncs = functions[currentTab]
     local y = 0
@@ -759,11 +730,16 @@ function updateModuleList()
         end)
 
         gearBtn.MouseButton1Click:Connect(function()
+            -- ИСПРАВЛЕНИЕ: Окно корректно открывается и очищает контент
             settingsModal.Visible = true
             settingsTitle.Text = "Настройки: " .. name
             for _, c in ipairs(settingsContent:GetChildren()) do c:Destroy() end
+            
             local sy = 0
+            local hasSettings = false
+            
             for sName, sVal in pairs(data.settings) do
+                hasSettings = true
                 if sName == "color" then
                     createColorPicker(settingsContent, "Цвет", sVal, function(c) data.settings.color = c end)
                     sy = sy + 64
@@ -778,10 +754,24 @@ function updateModuleList()
                     sy = sy + 32
                 end
             end
+            
+            -- Если у функции пустые настройки
+            if not hasSettings then
+                local empty = Instance.new("TextLabel")
+                empty.Size = UDim2.new(1, 0, 0, 40)
+                empty.BackgroundTransparency = 1
+                empty.Text = "Нет доступных настроек"
+                empty.TextColor3 = Theme.TextDim
+                empty.Font = Enum.Font.Gotham
+                empty.TextSize = 12
+                empty.ZIndex = 52
+                empty.Parent = settingsContent
+                sy = 40
+            end
+            
             settingsContent.CanvasSize = UDim2.new(0, 0, 0, sy)
         end)
 
-        cardCache[name] = {card = card, toggle = toggle}
         y = y + 58
     end
 
@@ -801,7 +791,7 @@ function updateModuleList()
 end
 
 -- ==========================================
--- HUD / WATERMARK (оптимизированный)
+-- HUD / WATERMARK
 -- ==========================================
 local hudGui = createScreenGui("wexHUD")
 local watermark = Instance.new("Frame")
@@ -826,9 +816,7 @@ wmText.TextSize = 11
 wmText.TextXAlignment = Enum.TextXAlignment.Left
 wmText.Parent = watermark
 
--- Оптимизация FPS счетчика
 local fpsAccum, fpsFrames = 0, 0
-local lastUpdate = 0
 RunService.RenderStepped:Connect(function(dt)
     fpsAccum = fpsAccum + dt
     fpsFrames = fpsFrames + 1
@@ -840,18 +828,14 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 -- ==========================================
--- ЛОГИКА: ПРИОРИТЕТНЫЙ ТАРГЕТ ATTACK AURA
+-- ЛОГИКА: ПРИОРИТЕТНЫЙ ТАРГЕТ
 -- ==========================================
 local targetEntity = nil
 local attackAura = functions.Combat["Attack Aura"]
-local lastClickTime = 0
 
--- Отслеживание клика (удар) для установки приоритета
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        lastClickTime = tick()
-        -- Если есть цель в радиусе — ставим приоритет
         if attackAura.enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
             local closest = nil
             local dist = attackAura.settings.radius
@@ -873,22 +857,20 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
 
--- Основной цикл Attack Aura с приоритетом
 task.spawn(function()
     while true do
-        task.wait(0.05) -- Оптимизация: 20 тиков в секунду вместо каждого кадра
-        if attackAura.enabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-            local myPos = LocalPlayer.Character.HumanoidRootPart.Position
+        task.wait(0.05)
+        local char = LocalPlayer.Character
+        if attackAura.enabled and char and char:FindFirstChild("HumanoidRootPart") then
+            local myPos = char.HumanoidRootPart.Position
             local target = nil
             
-            -- Проверяем приоритетного таргета
             if attackAura.priorityTarget and attackAura.priorityTarget.Character then
                 local pt = attackAura.priorityTarget
                 local ptHrp = pt.Character:FindFirstChild("HumanoidRootPart")
                 local ptHum = pt.Character:FindFirstChild("Humanoid")
                 if ptHrp and ptHum and ptHum.Health > 0 then
                     local d = (ptHrp.Position - myPos).Magnitude
-                    -- Если цель в радиусе и не прошло 5 секунд с последнего удара
                     if d <= attackAura.settings.radius and (tick() - attackAura.lastHitTime) < 5 then
                         target = pt
                     else
@@ -899,7 +881,6 @@ task.spawn(function()
                 end
             end
             
-            -- Если нет приоритета, ищем ближайшего
             if not target then
                 local closest = nil
                 local dist = attackAura.settings.radius
@@ -918,22 +899,22 @@ task.spawn(function()
             if target then
                 targetEntity = target
                 local targetPos = target.Character.HumanoidRootPart.Position
-                LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.lookAt(myPos, targetPos)
+                char.HumanoidRootPart.CFrame = CFrame.lookAt(myPos, targetPos)
                 Camera.CFrame = CFrame.lookAt(Camera.CFrame.Position, targetPos)
-                if LocalPlayer.Character.Humanoid then
-                    LocalPlayer.Character.Humanoid.AutoRotate = false
+                if char:FindFirstChild("Humanoid") then
+                    char.Humanoid.AutoRotate = false
                 end
             end
         else
-            if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
-                LocalPlayer.Character.Humanoid.AutoRotate = true
+            if char and char:FindFirstChild("Humanoid") then
+                char.Humanoid.AutoRotate = true
             end
         end
     end
 end)
 
 -- ==========================================
--- ОПТИМИЗАЦИЯ: SPEED/JUMP (кэширование)
+-- ОПТИМИЗАЦИЯ: SPEED/JUMP
 -- ==========================================
 local speedFunc = functions.Movement["Speed"]
 local jumpFunc = functions.Movement["Super Jump"]
@@ -972,7 +953,7 @@ RunService.Heartbeat:Connect(function()
 end)
 
 -- ==========================================
--- ОПТИМИЗАЦИЯ: ESP (кэш highlight)
+-- ОПТИМИЗАЦИЯ: ESP
 -- ==========================================
 local espFunc = functions.Visuals["ESP"]
 local espCache = {}
@@ -1003,14 +984,12 @@ RunService.Heartbeat:Connect(function()
 end)
 
 -- ==========================================
--- ОПТИМИЗАЦИЯ: TARGET ESP (лимит партов)
+-- ОПТИМИЗАЦИЯ: TARGET ESP
 -- ==========================================
-local targetParts = {}
 local targetEspFunc = functions.Visuals["Target ESP"]
 local MAX_PARTS = 32
 local partPool = {}
 
--- Предсоздание пула партов для оптимизации
 for i = 1, MAX_PARTS do
     local p = Instance.new("Part")
     p.Size = Vector3.new(0.1, 0.1, 0.1)
@@ -1022,7 +1001,6 @@ for i = 1, MAX_PARTS do
 end
 
 RunService.RenderStepped:Connect(function()
-    -- Скрываем все парты из пула
     for _, p in ipairs(partPool) do
         if p.Parent then p.Parent = nil end
     end
@@ -1086,16 +1064,26 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ФИНАЛЬНЫЕ ПРИВЯЗКИ (фикс закрытия)
+-- ФИНАЛЬНЫЕ ПРИВЯЗКИ
 -- ==========================================
 updateModuleList()
 
 local function toggleMenu()
     gui.Enabled = not gui.Enabled
     toggleButton.Visible = not gui.Enabled
+    if gui.Enabled then
+        Tween:Create(blurEffect, TweenInfo.new(0.3), {Size = 15}):Play()
+    else
+        Tween:Create(blurEffect, TweenInfo.new(0.3), {Size = 0}):Play()
+    end
 end
 
-toggleButton.MouseButton1Click:Connect(toggleMenu)
+toggleButton.MouseButton1Click:Connect(function()
+    -- Если кнопку тянули, не открываем меню
+    if not draggingBtn then
+        toggleMenu()
+    end
+end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
