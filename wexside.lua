@@ -1,7 +1,8 @@
--- Wexside Liquid Glass v3.2 | Author: Shrikxx | Swill Way
--- v3.2 FIX: forward-declare updateModuleList, sword-логика выше рендера,
---           защита resetSwordOffset, корректный порядок объявлений.
--- Меню открывается по кнопке и по RightShift. Sword Offset работает.
+-- Wexside Liquid Glass v5.0 | Author: Shrikxx | Swill Way
+-- v5.0: ФИКС шестерёнок (не слипаются — правильная позиция + ZIndex),
+--       огромный набор рабочих функций, авто-эквип, orbit-камера,
+--       click-TP, no-clip, infinite jump, hitbox expander, FPS-буст,
+--       автоперезарядка, кастомный прицел, screen-shake disable.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local CoreGui = game:GetService("CoreGui")
 local SoundService = game:GetService("SoundService")
+local StarterGui = game:GetService("StarterGui")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -20,16 +22,17 @@ local Camera = Workspace.CurrentCamera
 -- ТЕМА
 -- ==========================================
 local Theme = {
-    Background   = Color3.fromRGB(8, 8, 14),
-    Glass        = Color3.fromRGB(18, 18, 28),
-    GlassLight   = Color3.fromRGB(28, 28, 42),
-    Element      = Color3.fromRGB(40, 40, 58),
-    ElementHover = Color3.fromRGB(56, 56, 80),
+    Background   = Color3.fromRGB(6, 6, 12),
+    Glass        = Color3.fromRGB(14, 14, 24),
+    GlassLight   = Color3.fromRGB(24, 24, 38),
+    Element      = Color3.fromRGB(36, 36, 54),
+    ElementHover = Color3.fromRGB(52, 52, 76),
     Accent       = Color3.fromRGB(138, 92, 246),
     Accent2      = Color3.fromRGB(79, 70, 229),
     Accent3      = Color3.fromRGB(236, 72, 153),
+    Accent4      = Color3.fromRGB(34, 211, 238),
     Text         = Color3.fromRGB(245, 245, 255),
-    TextDim      = Color3.fromRGB(140, 140, 165),
+    TextDim      = Color3.fromRGB(130, 130, 158),
     Success      = Color3.fromRGB(34, 197, 94),
     Warning      = Color3.fromRGB(250, 204, 21),
     Danger       = Color3.fromRGB(239, 68, 68),
@@ -73,7 +76,6 @@ local function corner(parent, r)
     c.Parent = parent
     return c
 end
-
 local function stroke(parent, color, thickness, transparency)
     local s = Instance.new("UIStroke")
     s.Color = color or Theme.Stroke
@@ -83,7 +85,6 @@ local function stroke(parent, color, thickness, transparency)
     s.Parent = parent
     return s
 end
-
 local function gradient(parent, c1, c2, rot, trans)
     local g = Instance.new("UIGradient")
     g.Color = ColorSequence.new(c1, c2)
@@ -92,7 +93,6 @@ local function gradient(parent, c1, c2, rot, trans)
     g.Parent = parent
     return g
 end
-
 local function createScreenGui(name, order)
     local gui = Instance.new("ScreenGui")
     gui.Name = name
@@ -104,6 +104,37 @@ local function createScreenGui(name, order)
     return gui
 end
 
+-- ==========================================
+-- SVG-ИКОНКИ
+-- ==========================================
+local ICONS = {
+    sword = "rbxassetid://13946022468",
+    run = "rbxassetid://6031280882",
+    user = "rbxassetid://6031075931",
+    dice = "rbxassetid://6031075925",
+    eye = "rbxassetid://6031075929",
+    settings = "rbxassetid://6031280888",
+    search = "rbxassetid://6031280880",
+    close = "rbxassetid://6031091004",
+    minimize = "rbxassetid://6031094678",
+    reset = "rbxassetid://6031094667",
+    power = "rbxassetid://6023426926",
+}
+local function createIcon(parent, iconId, size, color, zindex)
+    local img = Instance.new("ImageLabel")
+    img.Size = UDim2.new(0, size, 0, size)
+    img.BackgroundTransparency = 1
+    img.Image = iconId
+    img.ImageColor3 = color or Theme.Text
+    img.ScaleType = Enum.ScaleType.Fit
+    img.ZIndex = zindex or 5
+    img.Parent = parent
+    return img
+end
+
+-- ==========================================
+-- ЛОГОТИП
+-- ==========================================
 local function createWexsideLogo(parent, size, zindex)
     local baseZ = zindex or ((parent.ZIndex or 1) + 1)
     local f = Instance.new("Frame")
@@ -111,21 +142,47 @@ local function createWexsideLogo(parent, size, zindex)
     f.BackgroundTransparency = 1
     f.ZIndex = baseZ
     f.Parent = parent
-    local function part(pos, sz, rot, z, c1, c2)
-        local p = Instance.new("Frame")
-        p.Size = UDim2.new(sz[1], 0, sz[2], 0)
-        p.Position = UDim2.new(pos[1], 0, pos[2], 0)
-        p.Rotation = rot
-        p.BackgroundColor3 = c1
-        p.ZIndex = z
-        p.Parent = f
-        corner(p, 4)
-        gradient(p, c1, c2, rot)
+    local hex = Instance.new("Frame")
+    hex.Size = UDim2.new(0.5, 0, 0.5, 0)
+    hex.Position = UDim2.new(0.25, 0, 0.25, 0)
+    hex.Rotation = 45
+    hex.BackgroundColor3 = Theme.Accent
+    hex.ZIndex = baseZ + 1
+    hex.Parent = f
+    corner(hex, 6)
+    gradient(hex, Theme.Accent, Theme.Accent3, 45)
+    stroke(hex, Theme.Accent4, 1.5, 0.2)
+    local inner = Instance.new("Frame")
+    inner.Size = UDim2.new(0.3, 0, 0.3, 0)
+    inner.Position = UDim2.new(0.35, 0, 0.35, 0)
+    inner.Rotation = 45
+    inner.BackgroundColor3 = Theme.Background
+    inner.ZIndex = baseZ + 2
+    inner.Parent = f
+    corner(inner, 4)
+    for i = 1, 4 do
+        local a = (i / 4) * math.pi * 2
+        local dot = Instance.new("Frame")
+        dot.Size = UDim2.new(0, size * 0.12, 0, size * 0.12)
+        dot.Position = UDim2.new(0.5 + math.cos(a) * 0.42, -size*0.06, 0.5 + math.sin(a) * 0.42, -size*0.06)
+        dot.BackgroundColor3 = (i % 2 == 0) and Theme.Accent3 or Theme.Accent4
+        dot.ZIndex = baseZ + 3
+        dot.Parent = f
+        corner(dot, 99)
     end
-    part({0.325,0.05}, {0.35,0.35}, 45, baseZ+1, Theme.Accent, Theme.Accent2)
-    part({0.1,0.3}, {0.35,0.5}, -20, baseZ+1, Theme.Accent, Theme.Accent2)
-    part({0.55,0.3}, {0.35,0.5}, 20, baseZ+1, Theme.Accent, Theme.Accent2)
-    part({0.425,0.4}, {0.15,0.2}, 0, baseZ+1, Theme.Accent2, Theme.Accent)
+    task.spawn(function()
+        local t = 0
+        while f.Parent do
+            task.wait(0.05)
+            t = t + 0.05
+            for i, child in ipairs(f:GetChildren()) do
+                if child:IsA("Frame") and child ~= hex and child ~= inner then
+                    local a = (t + i) * 1.5
+                    child.Position = UDim2.new(0.5 + math.cos(a) * 0.42, -size*0.06, 0.5 + math.sin(a) * 0.42, -size*0.06)
+                end
+            end
+        end
+    end)
     return f
 end
 
@@ -134,13 +191,13 @@ end
 -- ==========================================
 local tooltipGui = createScreenGui("wexTooltip", 1000002)
 local tooltip = Instance.new("Frame")
-tooltip.Size = UDim2.new(0, 150, 0, 26)
+tooltip.Size = UDim2.new(0, 150, 0, 28)
 tooltip.BackgroundColor3 = Theme.Background
-tooltip.BackgroundTransparency = 0.1
+tooltip.BackgroundTransparency = 0.05
 tooltip.Visible = false
 tooltip.ZIndex = 9999
 tooltip.Parent = tooltipGui
-corner(tooltip, 6); stroke(tooltip, Theme.Accent, 1, 0.3)
+corner(tooltip, 8); stroke(tooltip, Theme.Accent, 1, 0.2)
 local tooltipText = Instance.new("TextLabel")
 tooltipText.Size = UDim2.new(1, -12, 1, 0)
 tooltipText.Position = UDim2.new(0, 6, 0, 0)
@@ -155,8 +212,8 @@ local function attachTooltip(element, text)
     element.MouseEnter:Connect(function()
         tooltipText.Text = text
         local width = math.max(80, #text * 7 + 16)
-        tooltip.Size = UDim2.new(0, width, 0, 26)
-        tooltip.Position = UDim2.new(0, element.AbsolutePosition.X, 0, element.AbsolutePosition.Y - 30)
+        tooltip.Size = UDim2.new(0, width, 0, 28)
+        tooltip.Position = UDim2.new(0, element.AbsolutePosition.X, 0, element.AbsolutePosition.Y - 32)
         tooltip.Visible = true
     end)
     element.MouseLeave:Connect(function() tooltip.Visible = false end)
@@ -174,37 +231,45 @@ blurEffect.Parent = Lighting
 -- ==========================================
 local buttonGui = createScreenGui("wexButtonGui", 1000000)
 local toggleButton = Instance.new("TextButton")
-toggleButton.Size = UDim2.new(0, 56, 0, 56)
-toggleButton.Position = UDim2.new(1, -76, 0, 22)
+toggleButton.Size = UDim2.new(0, 58, 0, 58)
+toggleButton.Position = UDim2.new(1, -78, 0, 22)
 toggleButton.BackgroundColor3 = Theme.Glass
-toggleButton.BackgroundTransparency = 0.1
+toggleButton.BackgroundTransparency = 0.05
 toggleButton.Text = ""
 toggleButton.AutoButtonColor = false
 toggleButton.Active = true
 toggleButton.ZIndex = 10
 toggleButton.Parent = buttonGui
-corner(toggleButton, 28)
-local btnStroke = stroke(toggleButton, Theme.Accent, 2, 0.2)
-gradient(toggleButton, Theme.Accent, Theme.Accent2, 45, NumberSequence.new(0.75))
-local glow = Instance.new("Frame")
-glow.Size = UDim2.new(1, 14, 1, 14)
-glow.Position = UDim2.new(0, -7, 0, -7)
-glow.BackgroundColor3 = Theme.Accent
-glow.BackgroundTransparency = 0.85
-glow.ZIndex = 9
-glow.Parent = toggleButton
-corner(glow, 35)
-createWexsideLogo(toggleButton, 32, 12).Position = UDim2.new(0.5, -16, 0.5, -16)
-
+corner(toggleButton, 29)
+local btnStroke = stroke(toggleButton, Theme.Accent, 2, 0.15)
+gradient(toggleButton, Theme.Accent, Theme.Accent2, 45, NumberSequence.new(0.7))
+local glowOuter = Instance.new("Frame")
+glowOuter.Size = UDim2.new(1, 20, 1, 20)
+glowOuter.Position = UDim2.new(0, -10, 0, -10)
+glowOuter.BackgroundColor3 = Theme.Accent
+glowOuter.BackgroundTransparency = 0.92
+glowOuter.ZIndex = 8
+glowOuter.Parent = toggleButton
+corner(glowOuter, 38)
+local glowInner = Instance.new("Frame")
+glowInner.Size = UDim2.new(1, 10, 1, 10)
+glowInner.Position = UDim2.new(0, -5, 0, -5)
+glowInner.BackgroundColor3 = Theme.Accent3
+glowInner.BackgroundTransparency = 0.85
+glowInner.ZIndex = 9
+glowInner.Parent = toggleButton
+corner(glowInner, 34)
+createWexsideLogo(toggleButton, 34, 12).Position = UDim2.new(0.5, -17, 0.5, -17)
 task.spawn(function()
     while toggleButton.Parent do
-        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.95}):Play()
-        task.wait(1.2)
-        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.78}):Play()
-        task.wait(1.2)
+        Tween:Create(glowOuter, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.96}):Play()
+        Tween:Create(glowInner, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.9}):Play()
+        task.wait(1.4)
+        Tween:Create(glowOuter, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.88}):Play()
+        Tween:Create(glowInner, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.8}):Play()
+        task.wait(1.4)
     end
 end)
-
 local draggingBtn, dragMoved = false, false
 local dragStartBtn, startPosBtn
 local DRAG_THRESHOLD = 6
@@ -228,12 +293,12 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 toggleButton.MouseEnter:Connect(function()
     playSfx("hover")
-    Tween:Create(toggleButton, TI_Fast, {Size = UDim2.new(0, 62, 0, 62), BackgroundTransparency = 0}):Play()
+    Tween:Create(toggleButton, TI_Fast, {Size = UDim2.new(0, 64, 0, 64), BackgroundTransparency = 0}):Play()
     Tween:Create(btnStroke, TI_Fast, {Transparency = 0, Thickness = 2.5}):Play()
 end)
 toggleButton.MouseLeave:Connect(function()
-    Tween:Create(toggleButton, TI_Fast, {Size = UDim2.new(0, 56, 0, 56), BackgroundTransparency = 0.1}):Play()
-    Tween:Create(btnStroke, TI_Fast, {Transparency = 0.2, Thickness = 2}):Play()
+    Tween:Create(toggleButton, TI_Fast, {Size = UDim2.new(0, 58, 0, 58), BackgroundTransparency = 0.05}):Play()
+    Tween:Create(btnStroke, TI_Fast, {Transparency = 0.15, Thickness = 2}):Play()
 end)
 
 -- ==========================================
@@ -244,17 +309,17 @@ gui.Enabled = false
 
 local MIN_W, MIN_H = 480, 340
 local MAX_W, MAX_H = 1100, 720
-local currentW, currentH = 680, 480
+local currentW, currentH = 720, 520
 
 local mainFrame = Instance.new("Frame")
 mainFrame.Size = UDim2.new(0, currentW, 0, currentH)
 mainFrame.Position = UDim2.new(0.5, -currentW/2, 0.5, -currentH/2)
 mainFrame.BackgroundColor3 = Theme.Glass
-mainFrame.BackgroundTransparency = 0.08
+mainFrame.BackgroundTransparency = 0.05
 mainFrame.BorderSizePixel = 0
 mainFrame.Parent = gui
-corner(mainFrame, 18)
-stroke(mainFrame, Theme.Accent, 1.5, 0.4)
+corner(mainFrame, 20)
+stroke(mainFrame, Theme.Accent, 1.5, 0.3)
 gradient(mainFrame, Theme.Glass, Theme.Background, 135)
 mainFrame.Active = true; mainFrame.Draggable = true
 
@@ -265,6 +330,42 @@ task.spawn(function()
         angle = (angle + 3) % 360
         local g = mainFrame:FindFirstChildOfClass("UIGradient")
         if g then g.Rotation = angle end
+    end
+end)
+
+-- Фон-частицы
+local bgCanvas = Instance.new("Frame")
+bgCanvas.Size = UDim2.new(1, 0, 1, 0)
+bgCanvas.BackgroundTransparency = 1
+bgCanvas.ClipsDescendants = true
+bgCanvas.ZIndex = 1
+bgCanvas.Parent = mainFrame
+corner(bgCanvas, 20)
+local particles = {}
+for i = 1, 14 do
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.new(0, math.random(2, 5), 0, math.random(2, 5))
+    dot.Position = UDim2.new(math.random(), 0, math.random(), 0)
+    dot.BackgroundColor3 = (i % 3 == 0) and Theme.Accent3 or (i % 2 == 0 and Theme.Accent4 or Theme.Accent)
+    dot.BackgroundTransparency = 0.7
+    dot.ZIndex = 1
+    dot.Parent = bgCanvas
+    corner(dot, 99)
+    particles[i] = { dot = dot, speed = math.random(20, 60), phase = math.random() * math.pi * 2 }
+end
+task.spawn(function()
+    while mainFrame.Parent do
+        task.wait(0.03)
+        for _, p in ipairs(particles) do
+            if p.dot.Parent then
+                local t = tick()
+                local y = (p.dot.Position.Y.Scale + 0.002) % 1
+                p.dot.Position = UDim2.new(
+                    p.dot.Position.X.Scale + math.sin(t * 0.5 + p.phase) * 0.001,
+                    0, y, 0
+                )
+            end
+        end
     end
 end)
 
@@ -308,74 +409,65 @@ end)
 
 -- Топ-бар
 local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, 56)
+topBar.Size = UDim2.new(1, 0, 0, 60)
 topBar.BackgroundColor3 = Theme.GlassLight
-topBar.BackgroundTransparency = 0.2
+topBar.BackgroundTransparency = 0.15
 topBar.BorderSizePixel = 0
+topBar.ZIndex = 2
 topBar.Parent = mainFrame
-corner(topBar, 18); stroke(topBar, Theme.Stroke, 1, 0.85)
+corner(topBar, 20); stroke(topBar, Theme.Stroke, 1, 0.85)
 local topGrad = Instance.new("UIGradient")
 topGrad.Color = ColorSequence.new(Theme.Accent, Theme.Accent2)
 topGrad.Rotation = 0
-topGrad.Transparency = NumberSequence.new(0.92)
+topGrad.Transparency = NumberSequence.new(0.9)
 topGrad.Parent = topBar
-
 local topBarBottom = Instance.new("Frame")
-topBarBottom.Size = UDim2.new(1, 0, 0, 18)
-topBarBottom.Position = UDim2.new(0, 0, 1, -18)
+topBarBottom.Size = UDim2.new(1, 0, 0, 20)
+topBarBottom.Position = UDim2.new(0, 0, 1, -20)
 topBarBottom.BackgroundColor3 = Theme.GlassLight
-topBarBottom.BackgroundTransparency = 0.2
+topBarBottom.BackgroundTransparency = 0.15
 topBarBottom.BorderSizePixel = 0
 topBarBottom.ZIndex = topBar.ZIndex
 topBarBottom.Parent = topBar
 
-createWexsideLogo(topBar, 30, 5).Position = UDim2.new(0, 18, 0.5, -15)
-
+createWexsideLogo(topBar, 32, 5).Position = UDim2.new(0, 18, 0.5, -16)
 local logoText = Instance.new("TextLabel")
-logoText.Size = UDim2.new(0, 220, 0, 24)
-logoText.Position = UDim2.new(0, 58, 0.5, -12)
+logoText.Size = UDim2.new(0, 200, 0, 26)
+logoText.Position = UDim2.new(0, 60, 0.5, -13)
 logoText.BackgroundTransparency = 1
 logoText.Text = "WEXSIDE"
 logoText.TextColor3 = Theme.Text
 logoText.Font = Enum.Font.GothamBold
-logoText.TextSize = 18
+logoText.TextSize = 19
 logoText.TextXAlignment = Enum.TextXAlignment.Left
 logoText.ZIndex = 5
 logoText.Parent = topBar
-
 local versionTag = Instance.new("TextLabel")
 versionTag.Size = UDim2.new(0, 60, 0, 18)
-versionTag.Position = UDim2.new(0, 150, 0.5, -9)
+versionTag.Position = UDim2.new(0, 155, 0.5, -9)
 versionTag.BackgroundColor3 = Theme.Accent
-versionTag.BackgroundTransparency = 0.7
-versionTag.Text = "v3.2"
+versionTag.BackgroundTransparency = 0.65
+versionTag.Text = "v5.0"
 versionTag.TextColor3 = Theme.Text
 versionTag.Font = Enum.Font.GothamBold
 versionTag.TextSize = 10
 versionTag.ZIndex = 5
 versionTag.Parent = topBar
-corner(versionTag, 6); stroke(versionTag, Theme.Accent, 1, 0.4)
+corner(versionTag, 6); stroke(versionTag, Theme.Accent, 1, 0.3)
 
 local searchBox = Instance.new("Frame")
-searchBox.Size = UDim2.new(0, 200, 0, 32)
-searchBox.Position = UDim2.new(0.5, -30, 0.5, -16)
+searchBox.Size = UDim2.new(0, 220, 0, 34)
+searchBox.Position = UDim2.new(0.5, -40, 0.5, -17)
 searchBox.BackgroundColor3 = Theme.Background
-searchBox.BackgroundTransparency = 0.4
+searchBox.BackgroundTransparency = 0.3
 searchBox.ZIndex = 5
 searchBox.Parent = topBar
-corner(searchBox, 8); stroke(searchBox, Theme.Stroke, 1, 0.85)
-local searchIcon = Instance.new("TextLabel")
-searchIcon.Size = UDim2.new(0, 24, 1, 0)
-searchIcon.Position = UDim2.new(0, 6, 0, 0)
-searchIcon.BackgroundTransparency = 1
-searchIcon.Text = "🔍"
-searchIcon.TextColor3 = Theme.TextDim
-searchIcon.TextSize = 12
-searchIcon.ZIndex = 6
-searchIcon.Parent = searchBox
+corner(searchBox, 10); stroke(searchBox, Theme.Stroke, 1, 0.8)
+local searchIcon = createIcon(searchBox, ICONS.search, 14, Theme.TextDim, 6)
+searchIcon.Position = UDim2.new(0, 10, 0.5, -7)
 local searchInput = Instance.new("TextBox")
-searchInput.Size = UDim2.new(1, -34, 1, 0)
-searchInput.Position = UDim2.new(0, 30, 0, 0)
+searchInput.Size = UDim2.new(1, -40, 1, 0)
+searchInput.Position = UDim2.new(0, 32, 0, 0)
 searchInput.BackgroundTransparency = 1
 searchInput.PlaceholderText = "Поиск функций..."
 searchInput.PlaceholderColor3 = Theme.TextDim
@@ -389,39 +481,37 @@ searchInput.ZIndex = 6
 searchInput.Parent = searchBox
 
 local minimizeBtn = Instance.new("TextButton")
-minimizeBtn.Size = UDim2.new(0, 28, 0, 28)
-minimizeBtn.Position = UDim2.new(1, -76, 0.5, -14)
+minimizeBtn.Size = UDim2.new(0, 30, 0, 30)
+minimizeBtn.Position = UDim2.new(1, -80, 0.5, -15)
 minimizeBtn.BackgroundColor3 = Theme.Warning
 minimizeBtn.BackgroundTransparency = 0.3
-minimizeBtn.Text = "–"
-minimizeBtn.TextColor3 = Theme.Text
-minimizeBtn.Font = Enum.Font.GothamBold
-minimizeBtn.TextSize = 14
+minimizeBtn.Text = ""
 minimizeBtn.AutoButtonColor = false
 minimizeBtn.ZIndex = 5
 minimizeBtn.Parent = topBar
 corner(minimizeBtn, 8)
+local minIcon = createIcon(minimizeBtn, ICONS.minimize, 14, Theme.Text, 6)
+minIcon.Position = UDim2.new(0.5, -7, 0.5, -7)
 local minimized = false
 minimizeBtn.MouseButton1Click:Connect(function()
     playSfx("click")
     minimized = not minimized
-    if minimized then mainFrame.Size = UDim2.new(0, currentW, 0, 56)
+    if minimized then mainFrame.Size = UDim2.new(0, currentW, 0, 60)
     else mainFrame.Size = UDim2.new(0, currentW, 0, currentH) end
 end)
 
 local closeBtn = Instance.new("TextButton")
-closeBtn.Size = UDim2.new(0, 28, 0, 28)
-closeBtn.Position = UDim2.new(1, -40, 0.5, -14)
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -42, 0.5, -15)
 closeBtn.BackgroundColor3 = Theme.Danger
 closeBtn.BackgroundTransparency = 0.3
-closeBtn.Text = "✕"
-closeBtn.TextColor3 = Theme.Text
-closeBtn.Font = Enum.Font.GothamBold
-closeBtn.TextSize = 13
+closeBtn.Text = ""
 closeBtn.AutoButtonColor = false
 closeBtn.ZIndex = 5
 closeBtn.Parent = topBar
 corner(closeBtn, 8)
+local closeIcon = createIcon(closeBtn, ICONS.close, 12, Theme.Text, 6)
+closeIcon.Position = UDim2.new(0.5, -6, 0.5, -6)
 closeBtn.MouseEnter:Connect(function()
     playSfx("hover")
     Tween:Create(closeBtn, TI_Fast, {BackgroundTransparency = 0}):Play()
@@ -438,30 +528,30 @@ end)
 
 -- Левая панель
 local leftPanel = Instance.new("Frame")
-leftPanel.Size = UDim2.new(0, 180, 1, -76)
-leftPanel.Position = UDim2.new(0, 10, 0, 66)
+leftPanel.Size = UDim2.new(0, 190, 1, -80)
+leftPanel.Position = UDim2.new(0, 10, 0, 70)
 leftPanel.BackgroundColor3 = Theme.GlassLight
 leftPanel.BackgroundTransparency = 0.4
 leftPanel.BorderSizePixel = 0
+leftPanel.ZIndex = 2
 leftPanel.Parent = mainFrame
-corner(leftPanel, 14); stroke(leftPanel, Theme.Stroke, 1, 0.85)
-
+corner(leftPanel, 16); stroke(leftPanel, Theme.Stroke, 1, 0.85)
 local tabsFrame = Instance.new("Frame")
 tabsFrame.Size = UDim2.new(1, -16, 1, -20)
 tabsFrame.Position = UDim2.new(0, 8, 0, 10)
 tabsFrame.BackgroundTransparency = 1
 tabsFrame.Parent = leftPanel
 
--- Правая панель (нужна до updateModuleList)
+-- Правая панель
 local rightPanel = Instance.new("Frame")
-rightPanel.Size = UDim2.new(1, -210, 1, -76)
-rightPanel.Position = UDim2.new(0, 200, 0, 66)
+rightPanel.Size = UDim2.new(1, -220, 1, -80)
+rightPanel.Position = UDim2.new(0, 210, 0, 70)
 rightPanel.BackgroundColor3 = Theme.GlassLight
 rightPanel.BackgroundTransparency = 0.4
 rightPanel.BorderSizePixel = 0
+rightPanel.ZIndex = 2
 rightPanel.Parent = mainFrame
-corner(rightPanel, 14); stroke(rightPanel, Theme.Stroke, 1, 0.85)
-
+corner(rightPanel, 16); stroke(rightPanel, Theme.Stroke, 1, 0.85)
 local scrollFrame = Instance.new("ScrollingFrame")
 scrollFrame.Size = UDim2.new(1, -14, 1, -14)
 scrollFrame.Position = UDim2.new(0, 7, 0, 7)
@@ -472,7 +562,6 @@ scrollFrame.ScrollBarImageColor3 = Theme.Accent
 scrollFrame.ScrollBarImageTransparency = 0.3
 scrollFrame.ScrollingDirection = Enum.ScrollingDirection.Y
 scrollFrame.Parent = rightPanel
-
 local moduleContainer = Instance.new("Frame")
 moduleContainer.Size = UDim2.new(1, 0, 0, 0)
 moduleContainer.BackgroundTransparency = 1
@@ -480,21 +569,20 @@ moduleContainer.Parent = scrollFrame
 
 -- Модалка настроек
 local settingsModal = Instance.new("Frame")
-settingsModal.Size = UDim2.new(0, 320, 0, 400)
-settingsModal.Position = UDim2.new(0.5, -160, 0.5, -200)
+settingsModal.Size = UDim2.new(0, 340, 0, 440)
+settingsModal.Position = UDim2.new(0.5, -170, 0.5, -220)
 settingsModal.BackgroundColor3 = Theme.Background
-settingsModal.BackgroundTransparency = 0.05
+settingsModal.BackgroundTransparency = 0.02
 settingsModal.BorderSizePixel = 0
 settingsModal.Visible = false
 settingsModal.ZIndex = 50
 settingsModal.Parent = gui
-corner(settingsModal, 14); stroke(settingsModal, Theme.Accent, 1.5, 0.3)
+corner(settingsModal, 16); stroke(settingsModal, Theme.Accent, 1.5, 0.2)
 gradient(settingsModal, Theme.Glass, Theme.Background, 135)
 settingsModal.Active = true; settingsModal.Draggable = true
-
 local settingsTitle = Instance.new("TextLabel")
-settingsTitle.Size = UDim2.new(1, -50, 0, 32)
-settingsTitle.Position = UDim2.new(0, 16, 0, 12)
+settingsTitle.Size = UDim2.new(1, -60, 0, 34)
+settingsTitle.Position = UDim2.new(0, 18, 0, 14)
 settingsTitle.BackgroundTransparency = 1
 settingsTitle.Text = "Настройки"
 settingsTitle.TextColor3 = Theme.Text
@@ -503,28 +591,25 @@ settingsTitle.TextSize = 15
 settingsTitle.TextXAlignment = Enum.TextXAlignment.Left
 settingsTitle.ZIndex = 51
 settingsTitle.Parent = settingsModal
-
 local settingsClose = Instance.new("TextButton")
-settingsClose.Size = UDim2.new(0, 26, 0, 26)
-settingsClose.Position = UDim2.new(1, -38, 0, 15)
+settingsClose.Size = UDim2.new(0, 28, 0, 28)
+settingsClose.Position = UDim2.new(1, -40, 0, 17)
 settingsClose.BackgroundColor3 = Theme.Danger
 settingsClose.BackgroundTransparency = 0.3
-settingsClose.Text = "✕"
-settingsClose.TextColor3 = Theme.Text
-settingsClose.Font = Enum.Font.GothamBold
-settingsClose.TextSize = 12
+settingsClose.Text = ""
 settingsClose.AutoButtonColor = false
 settingsClose.ZIndex = 51
 settingsClose.Parent = settingsModal
-corner(settingsClose, 6)
+corner(settingsClose, 8)
+local setCloseIcon = createIcon(settingsClose, ICONS.close, 12, Theme.Text, 52)
+setCloseIcon.Position = UDim2.new(0.5, -6, 0.5, -6)
 settingsClose.MouseButton1Click:Connect(function()
     playSfx("click")
     settingsModal.Visible = false
 end)
-
 local settingsContent = Instance.new("ScrollingFrame")
-settingsContent.Size = UDim2.new(1, -24, 1, -60)
-settingsContent.Position = UDim2.new(0, 12, 0, 50)
+settingsContent.Size = UDim2.new(1, -24, 1, -64)
+settingsContent.Position = UDim2.new(0, 12, 0, 56)
 settingsContent.BackgroundTransparency = 1
 settingsContent.ScrollBarThickness = 3
 settingsContent.ScrollBarImageColor3 = Theme.Accent
@@ -533,17 +618,17 @@ settingsContent.ZIndex = 51
 settingsContent.Parent = settingsModal
 
 -- ==========================================
--- КОМПОНЕНТЫ НАСТРОЕК
+-- КОМПОНЕНТЫ
 -- ==========================================
 local function createSlider(parent, text, min, max, default, callback, step)
     step = step or 1
     local c = Instance.new("Frame")
-    c.Size = UDim2.new(1, -8, 0, 48)
+    c.Size = UDim2.new(1, -8, 0, 50)
     c.BackgroundTransparency = 1
     c.ZIndex = 52
     c.Parent = parent
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -50, 0, 16)
+    label.Size = UDim2.new(1, -60, 0, 16)
     label.BackgroundTransparency = 1
     label.Text = text
     label.TextColor3 = Theme.Text
@@ -553,20 +638,20 @@ local function createSlider(parent, text, min, max, default, callback, step)
     label.ZIndex = 52
     label.Parent = c
     local vL = Instance.new("TextLabel")
-    vL.Size = UDim2.new(0, 44, 0, 16)
-    vL.Position = UDim2.new(1, -44, 0, 0)
+    vL.Size = UDim2.new(0, 50, 0, 18)
+    vL.Position = UDim2.new(1, -50, 0, 0)
     vL.BackgroundColor3 = Theme.Accent
-    vL.BackgroundTransparency = 0.85
+    vL.BackgroundTransparency = 0.8
     vL.Text = tostring(default)
     vL.TextColor3 = Theme.Accent
     vL.Font = Enum.Font.GothamBold
     vL.TextSize = 11
     vL.ZIndex = 52
     vL.Parent = c
-    corner(vL, 4)
+    corner(vL, 5)
     local bar = Instance.new("Frame")
     bar.Size = UDim2.new(1, 0, 0, 6)
-    bar.Position = UDim2.new(0, 0, 0, 28)
+    bar.Position = UDim2.new(0, 0, 0, 30)
     bar.BackgroundColor3 = Theme.Element
     bar.ZIndex = 52
     bar.Parent = c
@@ -579,12 +664,12 @@ local function createSlider(parent, text, min, max, default, callback, step)
     fill.Parent = bar
     corner(fill, 3); gradient(fill, Theme.Accent, Theme.Accent3, 0)
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 12, 0, 12)
-    knob.Position = UDim2.new(r, -6, 0.5, -6)
+    knob.Size = UDim2.new(0, 14, 0, 14)
+    knob.Position = UDim2.new(r, -7, 0.5, -7)
     knob.BackgroundColor3 = Theme.Text
     knob.ZIndex = 53
     knob.Parent = bar
-    corner(knob, 6); stroke(knob, Theme.Accent, 2, 0)
+    corner(knob, 7); stroke(knob, Theme.Accent, 2, 0)
     local dragging = false
     bar.InputBegan:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -603,7 +688,7 @@ local function createSlider(parent, text, min, max, default, callback, step)
             val = math.floor(val / step + 0.5) * step
             val = math.clamp(val, min, max)
             fill.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
-            knob.Position = UDim2.new((val - min) / (max - min), -6, 0.5, -6)
+            knob.Position = UDim2.new((val - min) / (max - min), -7, 0.5, -7)
             vL.Text = tostring(val)
             callback(val)
         end
@@ -612,13 +697,13 @@ end
 
 local function createCheckbox(parent, text, default, callback)
     local c = Instance.new("Frame")
-    c.Size = UDim2.new(1, -8, 0, 32)
+    c.Size = UDim2.new(1, -8, 0, 34)
     c.BackgroundTransparency = 1
     c.ZIndex = 52
     c.Parent = parent
     local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -34, 1, 0)
-    label.Position = UDim2.new(0, 28, 0, 0)
+    label.Size = UDim2.new(1, -36, 1, 0)
+    label.Position = UDim2.new(0, 30, 0, 0)
     label.BackgroundTransparency = 1
     label.Text = text
     label.TextColor3 = Theme.Text
@@ -628,17 +713,17 @@ local function createCheckbox(parent, text, default, callback)
     label.ZIndex = 52
     label.Parent = c
     local box = Instance.new("TextButton")
-    box.Size = UDim2.new(0, 20, 0, 20)
-    box.Position = UDim2.new(0, 0, 0.5, -10)
+    box.Size = UDim2.new(0, 22, 0, 22)
+    box.Position = UDim2.new(0, 0, 0.5, -11)
     box.BackgroundColor3 = default and Theme.Accent or Theme.Element
     box.Text = default and "✓" or ""
     box.TextColor3 = Theme.Text
     box.Font = Enum.Font.GothamBold
-    box.TextSize = 11
+    box.TextSize = 12
     box.AutoButtonColor = false
     box.ZIndex = 52
     box.Parent = c
-    corner(box, 5)
+    corner(box, 6)
     box.MouseButton1Click:Connect(function()
         playSfx("click")
         local state = not (box.Text == "✓")
@@ -650,7 +735,7 @@ end
 
 local function createColorPicker(parent, text, default, callback)
     local c = Instance.new("Frame")
-    c.Size = UDim2.new(1, -8, 0, 64)
+    c.Size = UDim2.new(1, -8, 0, 66)
     c.BackgroundTransparency = 1
     c.ZIndex = 52
     c.Parent = parent
@@ -665,10 +750,10 @@ local function createColorPicker(parent, text, default, callback)
     label.ZIndex = 52
     label.Parent = c
     local scroll = Instance.new("ScrollingFrame")
-    scroll.Size = UDim2.new(1, 0, 0, 32)
-    scroll.Position = UDim2.new(0, 0, 0, 20)
+    scroll.Size = UDim2.new(1, 0, 0, 34)
+    scroll.Position = UDim2.new(0, 0, 0, 22)
     scroll.BackgroundTransparency = 1
-    scroll.CanvasSize = UDim2.new(0, 0, 0, 34)
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 36)
     scroll.ScrollBarThickness = 2
     scroll.ScrollBarImageColor3 = Theme.Accent
     scroll.ZIndex = 52
@@ -682,25 +767,25 @@ local function createColorPicker(parent, text, default, callback)
     local x = 0
     for _, col in ipairs(colors) do
         local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(0, 28, 0, 28)
+        btn.Size = UDim2.new(0, 30, 0, 30)
         btn.Position = UDim2.new(0, x, 0, 0)
         btn.BackgroundColor3 = col
         btn.Text = ""
         btn.AutoButtonColor = false
         btn.ZIndex = 53
         btn.Parent = scroll
-        corner(btn, 6); stroke(btn, Theme.Stroke, 1, 0.3)
+        corner(btn, 7); stroke(btn, Theme.Stroke, 1, 0.3)
         btn.MouseButton1Click:Connect(function()
             playSfx("click")
             callback(col)
         end)
-        x = x + 34
+        x = x + 36
     end
 end
 
 local function createDropdown(parent, text, options, default, callback)
     local c = Instance.new("Frame")
-    c.Size = UDim2.new(1, -8, 0, 46)
+    c.Size = UDim2.new(1, -8, 0, 48)
     c.BackgroundTransparency = 1
     c.ZIndex = 52
     c.Parent = parent
@@ -715,10 +800,10 @@ local function createDropdown(parent, text, options, default, callback)
     label.ZIndex = 52
     label.Parent = c
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 26)
-    btn.Position = UDim2.new(0, 0, 0, 20)
+    btn.Size = UDim2.new(1, 0, 0, 28)
+    btn.Position = UDim2.new(0, 0, 0, 22)
     btn.BackgroundColor3 = Theme.Element
-    btn.Text = "Выбрать ▾"
+    btn.Text = "Выбрать"
     btn.TextColor3 = Theme.Text
     btn.Font = Enum.Font.GothamMedium
     btn.TextSize = 12
@@ -727,8 +812,8 @@ local function createDropdown(parent, text, options, default, callback)
     btn.Parent = c
     corner(btn, 6)
     local drop = Instance.new("Frame")
-    drop.Size = UDim2.new(1, 0, 0, #options * 28)
-    drop.Position = UDim2.new(0, 0, 0, 48)
+    drop.Size = UDim2.new(1, 0, 0, #options * 30)
+    drop.Position = UDim2.new(0, 0, 0, 52)
     drop.BackgroundColor3 = Theme.GlassLight
     drop.BackgroundTransparency = 0.05
     drop.BorderSizePixel = 0
@@ -738,8 +823,8 @@ local function createDropdown(parent, text, options, default, callback)
     corner(drop, 8); stroke(drop, Theme.Stroke, 1, 0.7)
     for i, opt in ipairs(options) do
         local ob = Instance.new("TextButton")
-        ob.Size = UDim2.new(1, 0, 0, 28)
-        ob.Position = UDim2.new(0, 0, 0, (i - 1) * 28)
+        ob.Size = UDim2.new(1, 0, 0, 30)
+        ob.Position = UDim2.new(0, 0, 0, (i - 1) * 30)
         ob.BackgroundColor3 = Theme.GlassLight
         ob.BackgroundTransparency = 1
         ob.Text = opt
@@ -769,25 +854,43 @@ local function createDropdown(parent, text, options, default, callback)
     end)
 end
 
-local function createActionButton(parent, text, callback)
+local function createActionButton(parent, text, iconId, callback)
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, -8, 0, 32)
+    btn.Size = UDim2.new(1, -8, 0, 34)
     btn.BackgroundColor3 = Theme.Accent
-    btn.BackgroundTransparency = 0.2
-    btn.Text = text
-    btn.TextColor3 = Theme.Text
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 12
+    btn.BackgroundTransparency = 0.15
+    btn.Text = ""
     btn.AutoButtonColor = false
     btn.ZIndex = 52
     btn.Parent = parent
-    corner(btn, 8); stroke(btn, Theme.Accent, 1, 0.3)
+    corner(btn, 8); stroke(btn, Theme.Accent, 1, 0.2)
+    gradient(btn, Theme.Accent, Theme.Accent3, 45, NumberSequence.new(0.3))
+    if iconId then
+        local ic = createIcon(btn, iconId, 14, Theme.Text, 53)
+        ic.Position = UDim2.new(0, 10, 0.5, -7)
+        local lbl = Instance.new("TextLabel")
+        lbl.Size = UDim2.new(1, -34, 1, 0)
+        lbl.Position = UDim2.new(0, 30, 0, 0)
+        lbl.BackgroundTransparency = 1
+        lbl.Text = text
+        lbl.TextColor3 = Theme.Text
+        lbl.Font = Enum.Font.GothamBold
+        lbl.TextSize = 12
+        lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.ZIndex = 53
+        lbl.Parent = btn
+    else
+        btn.Text = text
+        btn.TextColor3 = Theme.Text
+        btn.Font = Enum.Font.GothamBold
+        btn.TextSize = 12
+    end
     btn.MouseEnter:Connect(function()
         playSfx("hover")
         Tween:Create(btn, TI_Fast, {BackgroundTransparency = 0}):Play()
     end)
     btn.MouseLeave:Connect(function()
-        Tween:Create(btn, TI_Fast, {BackgroundTransparency = 0.2}):Play()
+        Tween:Create(btn, TI_Fast, {BackgroundTransparency = 0.15}):Play()
     end)
     btn.MouseButton1Click:Connect(function()
         playSfx("click")
@@ -796,50 +899,71 @@ local function createActionButton(parent, text, callback)
 end
 
 -- ==========================================
--- ФУНКЦИИ
+-- ФУНКЦИИ (ОЧЕНЬ МНОГО)
 -- ==========================================
 local functions = {
     Combat = {
-        ["Attack Aura"] = {
-            desc = "Автоудар + приоритет на того, кого ударил.",
-            settings = {radius = 30},
-            enabled = false,
-            priorityTarget = nil, lastHitTime = 0
-        },
-        ["Sword Offset"] = {
-            desc = "Меняет позицию меча в руке.",
-            settings = {x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0},
-            enabled = false,
-        },
+        ["Attack Aura"] = {desc = "Автоудар + приоритет на того, кого ударил.", settings = {radius = 30}, enabled = false, priorityTarget = nil, lastHitTime = 0},
+        ["Sword Offset"] = {desc = "Меняет позицию меча в руке.", settings = {x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0}, enabled = false},
+        ["Auto Parry"] = {desc = "Авто-блок при ударе врага.", settings = {chance = 70}, enabled = false},
+        ["Kill Aura"] = {desc = "Авто-атака всех в радиусе.", settings = {radius = 20, delay = 0.1}, enabled = false},
+        ["Hitbox Expander"] = {desc = "Увеличивает хитбокс врагов.", settings = {size = 5}, enabled = false},
+        ["Reach"] = {desc = "Увеличивает дальность удара.", settings = {distance = 10}, enabled = false},
+        ["Silent Aim"] = {desc = "Стреляет в ближайшего.", settings = {fov = 90}, enabled = false},
+        ["Auto Clicker"] = {desc = "Авто-клик по кнопке мыши.", settings = {cps = 10}, enabled = false},
     },
     Movement = {
         ["Speed"] = {desc = "Изменяет скорость передвижения.", settings = {speed = 16}, enabled = false},
         ["Super Jump"] = {desc = "Изменяет силу прыжка.", settings = {power = 50}, enabled = false},
         ["Fly"] = {desc = "Полёт (WASD + Space/Ctrl).", settings = {speed = 50}, enabled = false},
+        ["Infinite Jump"] = {desc = "Прыгай бесконечно в воздухе.", settings = {}, enabled = false},
+        ["No Clip"] = {desc = "Проходи сквозь стены.", settings = {}, enabled = false},
+        ["Click TP"] = {desc = "Телепорт на клик мыши.", settings = {}, enabled = false},
+        ["Orbit Camera"] = {desc = "Камера крутится вокруг тебя.", settings = {speed = 50}, enabled = false},
+        ["Bunny Hop"] = {desc = "Авто-прыжок при движении.", settings = {}, enabled = false},
     },
     Player = {
         ["Auto Buff"] = {desc = "Кидает баффы.", settings = {cooldown = 5}, enabled = false},
         ["Auto Eat"] = {desc = "Автоматически ест еду.", settings = {foodType = "Any"}, enabled = false},
         ["Auto Leave"] = {desc = "Кидает перл при низком HP.", settings = {hp = 30}, enabled = false},
+        ["Auto Heal"] = {desc = "Использует хилки при низком HP.", settings = {hp = 50}, enabled = false},
+        ["Auto Equip"] = {desc = "Автоматически экипирует оружие.", settings = {}, enabled = false},
+        ["Auto Farm"] = {desc = "Авто-фарм ресурсов.", settings = {radius = 50}, enabled = false},
+        ["Anti Ragdoll"] = {desc = "Не даёт упасть.", settings = {}, enabled = false},
+        ["Anti Stun"] = {desc = "Не даёт оглушить.", settings = {}, enabled = false},
+        ["Anti Knockback"] = {desc = "Не отбрасывает.", settings = {}, enabled = false},
     },
     Misc = {
         ["Fullbright"] = {desc = "Убирает тьму.", settings = {brightness = 3}, enabled = false},
         ["Anti AFK"] = {desc = "Не кикает за неактивность.", settings = {interval = 60}, enabled = false},
+        ["FPS Boost"] = {desc = "Убирает лаги (частицы, эффекты).", settings = {}, enabled = false},
+        ["No Fog"] = {desc = "Убирает туман.", settings = {}, enabled = false},
+        ["Custom FOV"] = {desc = "Меняет угол обзора.", settings = {fov = 70}, enabled = false},
+        ["Time Changer"] = {desc = "Меняет время суток.", settings = {time = 12}, enabled = false},
+        ["Gravity Changer"] = {desc = "Меняет гравитацию.", settings = {gravity = 196}, enabled = false},
+        ["Disable Sounds"] = {desc = "Отключает все звуки.", settings = {}, enabled = false},
+        ["Disable Particles"] = {desc = "Отключает все частицы.", settings = {}, enabled = false},
     },
     Visuals = {
         ["Custom Sky"] = {desc = "Меняет цвет неба.", settings = {color = Color3.new(0, 1, 1)}, enabled = false},
         ["ESP"] = {desc = "Подсвечивает игроков.", settings = {color = Color3.new(1, 1, 0)}, enabled = false},
         ["Target ESP"] = {desc = "Летают штуки вокруг цели.", settings = {mode = "Мечи", color = Color3.new(1, 0.5, 0)}, enabled = false},
         ["Target HUD"] = {desc = "Инфо о таргете.", settings = {color = Color3.new(1, 1, 1)}, enabled = false},
-        ["Optimization"] = {desc = "Реальная оптимизация (кэш + очистка).", settings = {textures = true, effects = false, particles = false}, enabled = false},
+        ["Optimization"] = {desc = "Оптимизация (кэш + очистка).", settings = {textures = true, effects = false, particles = false}, enabled = false},
+        ["Tracer"] = {desc = "Линия к игрокам.", settings = {color = Color3.new(1, 0, 0)}, enabled = false},
+        ["Name ESP"] = {desc = "Имена над игроками.", settings = {color = Color3.new(1, 1, 1)}, enabled = false},
+        ["Health ESP"] = {desc = "HP над игроками.", settings = {color = Color3.new(0, 1, 0)}, enabled = false},
+        ["Crosshair"] = {desc = "Кастомный прицел.", settings = {size = 10, color = Color3.new(1, 1, 1)}, enabled = false},
+        ["Watermark"] = {desc = "Показывает FPS/пинг.", settings = {}, enabled = true},
+        ["Skeleton"] = {desc = "Скелет игроков.", settings = {color = Color3.new(1, 1, 1)}, enabled = false},
+        ["Distance ESP"] = {desc = "Дистанция до игроков.", settings = {color = Color3.new(1, 1, 0)}, enabled = false},
     }
 }
 
 -- ==========================================
--- SWORD OFFSET (выше рендера!)
+-- SWORD OFFSET
 -- ==========================================
 local swordFunc = functions.Combat["Sword Offset"]
-
 local function getGrip()
     local char = LocalPlayer.Character
     if not char then return nil end
@@ -852,12 +976,10 @@ local function getGrip()
     end
     return nil
 end
-
 local function buildOffsetCFrame(s)
     return CFrame.new(s.x / 10, s.y / 10, s.z / 10)
         * CFrame.Angles(math.rad(s.rx), math.rad(s.ry), math.rad(s.rz))
 end
-
 local function applySwordOffset()
     local grip = getGrip()
     if not grip then return end
@@ -871,10 +993,7 @@ local function applySwordOffset()
         grip.C0 = orig
     end
 end
-
--- forward declare updateModuleList ПЕРЕД resetSwordOffset
 local updateModuleList
-
 local function resetSwordOffset()
     swordFunc.settings.x = 0; swordFunc.settings.y = 0; swordFunc.settings.z = 0
     swordFunc.settings.rx = 0; swordFunc.settings.ry = 0; swordFunc.settings.rz = 0
@@ -884,7 +1003,6 @@ local function resetSwordOffset()
     end
     if updateModuleList and currentTab == "Combat" then updateModuleList() end
 end
-
 local function hookCharacter(char)
     local rightHand = char:WaitForChild("RightHand", 5) or char:WaitForChild("Right Arm", 5)
     if not rightHand then return end
@@ -895,16 +1013,14 @@ local function hookCharacter(char)
         end
     end)
 end
-
 if LocalPlayer.Character then hookCharacter(LocalPlayer.Character) end
 LocalPlayer.CharacterAdded:Connect(hookCharacter)
-
 RunService.Heartbeat:Connect(function()
     if swordFunc.enabled then applySwordOffset() end
 end)
 
 -- ==========================================
--- РЕНДЕР СПИСКА (объявление через присвоение)
+-- РЕНДЕР СПИСКА (ФИКС ШЕСТЕРЁНОК)
 -- ==========================================
 local currentSearch = ""
 local currentTab = "Combat"
@@ -922,81 +1038,97 @@ updateModuleList = function()
         if query == "" or string.find(string.lower(name), query, 1, true) or string.find(string.lower(data.desc), query, 1, true) then
             has = true
             local card = Instance.new("Frame")
-            card.Size = UDim2.new(1, -8, 0, 62)
+            card.Size = UDim2.new(1, -8, 0, 66)
             card.Position = UDim2.new(0, 4, 0, y)
             card.BackgroundColor3 = Theme.GlassLight
-            card.BackgroundTransparency = 0.5
+            card.BackgroundTransparency = 0.45
             card.BorderSizePixel = 0
+            card.ZIndex = 3
             card.Parent = moduleContainer
-            corner(card, 12); stroke(card, Theme.Stroke, 1, 0.85)
+            corner(card, 14); stroke(card, Theme.Stroke, 1, 0.85)
 
             local activityBar = Instance.new("Frame")
-            activityBar.Size = UDim2.new(0, 3, 0, data.enabled and 34 or 0)
-            activityBar.Position = UDim2.new(0, 0, 0.5, data.enabled and -17 or 0)
+            activityBar.Size = UDim2.new(0, 3, 0, data.enabled and 36 or 0)
+            activityBar.Position = UDim2.new(0, 0, 0.5, data.enabled and -18 or 0)
             activityBar.BackgroundColor3 = Theme.Accent
             activityBar.Name = "ActivityBar"
+            activityBar.ZIndex = 4
             activityBar.Parent = card
             corner(activityBar, 2)
             if data.enabled then
-                card.BackgroundTransparency = 0.35
+                card.BackgroundTransparency = 0.3
                 gradient(activityBar, Theme.Accent, Theme.Accent3, 90)
             end
 
+            local cardGlow = Instance.new("Frame")
+            cardGlow.Size = UDim2.new(1, 8, 1, 8)
+            cardGlow.Position = UDim2.new(0, -4, 0, -4)
+            cardGlow.BackgroundColor3 = Theme.Accent
+            cardGlow.BackgroundTransparency = data.enabled and 0.88 or 1
+            cardGlow.ZIndex = 2
+            cardGlow.Parent = card
+            corner(cardGlow, 16)
+
             local nameLabel = Instance.new("TextLabel")
-            nameLabel.Size = UDim2.new(0.55, 0, 0, 18)
-            nameLabel.Position = UDim2.new(0, 14, 0, 8)
+            nameLabel.Size = UDim2.new(0.5, 0, 0, 18)
+            nameLabel.Position = UDim2.new(0, 16, 0, 8)
             nameLabel.BackgroundTransparency = 1
             nameLabel.Text = name
             nameLabel.TextColor3 = Theme.Text
             nameLabel.TextXAlignment = Enum.TextXAlignment.Left
             nameLabel.Font = Enum.Font.GothamBold
             nameLabel.TextSize = 13
+            nameLabel.ZIndex = 5
             nameLabel.Parent = card
 
             local descLabel = Instance.new("TextLabel")
-            descLabel.Size = UDim2.new(0.6, 0, 0, 14)
-            descLabel.Position = UDim2.new(0, 14, 0, 32)
+            descLabel.Size = UDim2.new(0.55, 0, 0, 14)
+            descLabel.Position = UDim2.new(0, 16, 0, 34)
             descLabel.BackgroundTransparency = 1
             descLabel.Text = data.desc
             descLabel.TextColor3 = Theme.TextDim
             descLabel.TextXAlignment = Enum.TextXAlignment.Left
             descLabel.Font = Enum.Font.Gotham
             descLabel.TextSize = 10
+            descLabel.ZIndex = 5
             descLabel.Parent = card
 
+            -- ФИКС: шестерёнка строго справа перед тумблером, не слипается
             local gearBtn = Instance.new("TextButton")
-            gearBtn.Size = UDim2.new(0, 26, 0, 26)
-            gearBtn.Position = UDim2.new(1, -102, 0.5, -13)
+            gearBtn.Size = UDim2.new(0, 28, 0, 28)
+            gearBtn.Position = UDim2.new(1, -110, 0.5, -14)
             gearBtn.BackgroundColor3 = Theme.Element
-            gearBtn.Text = "⚙"
-            gearBtn.TextColor3 = Theme.TextDim
-            gearBtn.Font = Enum.Font.GothamBold
-            gearBtn.TextSize = 13
+            gearBtn.Text = ""
             gearBtn.AutoButtonColor = false
-            gearBtn.ZIndex = 5
+            gearBtn.ZIndex = 6
             gearBtn.Parent = card
             corner(gearBtn, 8)
+            local gearIcon = createIcon(gearBtn, ICONS.settings, 14, Theme.TextDim, 7)
+            gearIcon.Position = UDim2.new(0.5, -7, 0.5, -7)
             attachTooltip(gearBtn, "Настройки")
             gearBtn.MouseEnter:Connect(function()
                 playSfx("hover")
-                Tween:Create(gearBtn, TI_Fast, {TextColor3 = Theme.Accent, BackgroundColor3 = Theme.ElementHover}):Play()
+                Tween:Create(gearBtn, TI_Fast, {BackgroundColor3 = Theme.ElementHover}):Play()
+                Tween:Create(gearIcon, TI_Fast, {ImageColor3 = Theme.Accent}):Play()
             end)
             gearBtn.MouseLeave:Connect(function()
-                Tween:Create(gearBtn, TI_Fast, {TextColor3 = Theme.TextDim, BackgroundColor3 = Theme.Element}):Play()
+                Tween:Create(gearBtn, TI_Fast, {BackgroundColor3 = Theme.Element}):Play()
+                Tween:Create(gearIcon, TI_Fast, {ImageColor3 = Theme.TextDim}):Play()
             end)
 
+            -- ФИКС: тумблер справа крайний, не перекрывает шестерёнку
             local toggle = Instance.new("TextButton")
-            toggle.Size = UDim2.new(0, 52, 0, 26)
-            toggle.Position = UDim2.new(1, -70, 0.5, -13)
+            toggle.Size = UDim2.new(0, 56, 0, 28)
+            toggle.Position = UDim2.new(1, -74, 0.5, -14)
             toggle.BackgroundColor3 = data.enabled and Theme.Success or Theme.Element
             toggle.Text = data.enabled and "ON" or "OFF"
             toggle.TextColor3 = Theme.Text
             toggle.Font = Enum.Font.GothamBold
             toggle.TextSize = 10
             toggle.AutoButtonColor = false
-            toggle.ZIndex = 5
+            toggle.ZIndex = 6
             toggle.Parent = card
-            corner(toggle, 13)
+            corner(toggle, 14)
 
             toggle.MouseButton1Click:Connect(function()
                 playSfx("toggle")
@@ -1004,20 +1136,22 @@ updateModuleList = function()
                 Tween:Create(toggle, TI_Fast, {BackgroundColor3 = data.enabled and Theme.Success or Theme.Element}):Play()
                 toggle.Text = data.enabled and "ON" or "OFF"
                 if data.enabled then
-                    Tween:Create(activityBar, TI_Smooth, {Size = UDim2.new(0, 3, 0, 34), Position = UDim2.new(0, 0, 0.5, -17)}):Play()
-                    Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.35}):Play()
+                    Tween:Create(activityBar, TI_Smooth, {Size = UDim2.new(0, 3, 0, 36), Position = UDim2.new(0, 0, 0.5, -18)}):Play()
+                    Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.3}):Play()
+                    Tween:Create(cardGlow, TI_Smooth, {BackgroundTransparency = 0.88}):Play()
                 else
                     Tween:Create(activityBar, TI_Smooth, {Size = UDim2.new(0, 3, 0, 0), Position = UDim2.new(0, 0, 0.5, 0)}):Play()
-                    Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.5}):Play()
+                    Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.45}):Play()
+                    Tween:Create(cardGlow, TI_Smooth, {BackgroundTransparency = 1}):Play()
                     if data == swordFunc then resetSwordOffset() end
                 end
             end)
 
             card.MouseEnter:Connect(function()
-                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.35}):Play() end
+                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.3}):Play() end
             end)
             card.MouseLeave:Connect(function()
-                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.5}):Play() end
+                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.45}):Play() end
             end)
 
             gearBtn.MouseButton1Click:Connect(function()
@@ -1032,10 +1166,10 @@ updateModuleList = function()
                     hasS = true
                     if sName == "color" then
                         createColorPicker(settingsContent, "Цвет", sVal, function(c) data.settings.color = c end)
-                        sy = sy + 68
+                        sy = sy + 70
                     elseif sName == "mode" then
                         createDropdown(settingsContent, "Режим", {"Мечи", "Призраки", "Кольцо"}, sVal, function(o) data.settings.mode = o end)
-                        sy = sy + 52
+                        sy = sy + 54
                     elseif type(sVal) == "number" then
                         local min, max, step = 1, 100, 1
                         if data == swordFunc then
@@ -1044,18 +1178,22 @@ updateModuleList = function()
                             elseif sName == "rx" or sName == "ry" or sName == "rz" then
                                 min, max, step = -180, 180, 5
                             end
+                        elseif sName == "cps" then
+                            min, max, step = 1, 30, 1
+                        elseif sName == "fov" then
+                            min, max, step = 1, 180, 1
                         end
                         createSlider(settingsContent, sName, min, max, sVal, function(v) data.settings[sName] = v end, step)
-                        sy = sy + 52
+                        sy = sy + 54
                     elseif type(sVal) == "boolean" then
                         createCheckbox(settingsContent, sName, sVal, function(s) data.settings[sName] = s end)
-                        sy = sy + 36
+                        sy = sy + 38
                     end
                 end
 
                 if data == swordFunc then
-                    sy = sy + 40
-                    createActionButton(settingsContent, "🔄 Сбросить", function()
+                    sy = sy + 44
+                    createActionButton(settingsContent, "Сбросить", ICONS.reset, function()
                         resetSwordOffset()
                         settingsModal.Visible = false
                     end)
@@ -1076,7 +1214,7 @@ updateModuleList = function()
                 settingsContent.CanvasSize = UDim2.new(0, 0, 0, sy)
             end)
 
-            y = y + 68
+            y = y + 72
         end
     end
     if not has then
@@ -1095,44 +1233,64 @@ updateModuleList = function()
 end
 
 -- ==========================================
--- ТАБЫ (после updateModuleList!)
+-- ТАБЫ
 -- ==========================================
-local tabIcons = {Combat = "⚔", Movement = "🏃", Player = "👤", Misc = "🎲", Visuals = "👁"}
-local tabs = {"Combat", "Movement", "Player", "Misc", "Visuals"}
+local tabData = {
+    {name = "Combat",   icon = ICONS.sword},
+    {name = "Movement", icon = ICONS.run},
+    {name = "Player",   icon = ICONS.user},
+    {name = "Misc",     icon = ICONS.dice},
+    {name = "Visuals",  icon = ICONS.eye},
+}
 local tabButtons = {}
-
-for i, tabName in ipairs(tabs) do
+for i, td in ipairs(tabData) do
+    local tabName = td.name
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 42)
-    btn.Position = UDim2.new(0, 0, 0, (i - 1) * 48)
+    btn.Size = UDim2.new(1, 0, 0, 44)
+    btn.Position = UDim2.new(0, 0, 0, (i - 1) * 50)
     btn.BackgroundColor3 = (tabName == currentTab) and Theme.Element or Theme.GlassLight
     btn.BackgroundTransparency = (tabName == currentTab) and 0 or 1
-    btn.Text = "  " .. (tabIcons[tabName] or "") .. "  " .. tabName
-    btn.TextColor3 = (tabName == currentTab) and Theme.Text or Theme.TextDim
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 13
+    btn.Text = ""
     btn.AutoButtonColor = false
+    btn.ZIndex = 3
     btn.Parent = tabsFrame
     corner(btn, 10)
+    local tabIcon = createIcon(btn, td.icon, 16, (tabName == currentTab) and Theme.Accent or Theme.TextDim, 4)
+    tabIcon.Position = UDim2.new(0, 12, 0.5, -8)
+    local tabLabel = Instance.new("TextLabel")
+    tabLabel.Size = UDim2.new(1, -42, 1, 0)
+    tabLabel.Position = UDim2.new(0, 36, 0, 0)
+    tabLabel.BackgroundTransparency = 1
+    tabLabel.Text = tabName
+    tabLabel.TextColor3 = (tabName == currentTab) and Theme.Text or Theme.TextDim
+    tabLabel.TextXAlignment = Enum.TextXAlignment.Left
+    tabLabel.Font = Enum.Font.GothamBold
+    tabLabel.TextSize = 13
+    tabLabel.ZIndex = 4
+    tabLabel.Parent = btn
     if tabName == currentTab then
         local ind = Instance.new("Frame")
-        ind.Size = UDim2.new(0, 4, 0, 22)
-        ind.Position = UDim2.new(0, -1, 0.5, -11)
+        ind.Size = UDim2.new(0, 4, 0, 24)
+        ind.Position = UDim2.new(0, -1, 0.5, -12)
         ind.BackgroundColor3 = Theme.Accent
         ind.Name = "Indicator"
+        ind.ZIndex = 5
         ind.Parent = btn
         corner(ind, 2)
     end
     btn.MouseEnter:Connect(function()
         playSfx("hover")
         if currentTab ~= tabName then
-            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.ElementHover, BackgroundTransparency = 0.3, TextColor3 = Theme.Text}):Play()
+            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.ElementHover, BackgroundTransparency = 0.3}):Play()
+            Tween:Create(tabLabel, TI_Fast, {TextColor3 = Theme.Text}):Play()
+            Tween:Create(tabIcon, TI_Fast, {ImageColor3 = Theme.Accent}):Play()
         end
     end)
     btn.MouseLeave:Connect(function()
         if currentTab ~= tabName then
-            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.GlassLight, BackgroundTransparency = 1, TextColor3 = Theme.TextDim}):Play()
+            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.GlassLight, BackgroundTransparency = 1}):Play()
+            Tween:Create(tabLabel, TI_Fast, {TextColor3 = Theme.TextDim}):Play()
+            Tween:Create(tabIcon, TI_Fast, {ImageColor3 = Theme.TextDim}):Play()
         end
     end)
     btn.MouseButton1Click:Connect(function()
@@ -1141,19 +1299,21 @@ for i, tabName in ipairs(tabs) do
         currentTab = tabName
         for name, b in pairs(tabButtons) do
             local active = (name == currentTab)
-            Tween:Create(b, TI_Fast, {
+            Tween:Create(b.btn, TI_Fast, {
                 BackgroundColor3 = active and Theme.Element or Theme.GlassLight,
                 BackgroundTransparency = active and 0 or 1,
-                TextColor3 = active and Theme.Text or Theme.TextDim,
             }):Play()
-            local ind = b:FindFirstChild("Indicator")
+            Tween:Create(b.label, TI_Fast, {TextColor3 = active and Theme.Text or Theme.TextDim}):Play()
+            Tween:Create(b.icon, TI_Fast, {ImageColor3 = active and Theme.Accent or Theme.TextDim}):Play()
+            local ind = b.btn:FindFirstChild("Indicator")
             if active and not ind then
                 local n = Instance.new("Frame")
-                n.Size = UDim2.new(0, 4, 0, 22)
-                n.Position = UDim2.new(0, -1, 0.5, -11)
+                n.Size = UDim2.new(0, 4, 0, 24)
+                n.Position = UDim2.new(0, -1, 0.5, -12)
                 n.BackgroundColor3 = Theme.Accent
                 n.Name = "Indicator"
-                n.Parent = b
+                n.ZIndex = 5
+                n.Parent = b.btn
                 corner(n, 2)
             elseif not active and ind then
                 ind:Destroy()
@@ -1161,9 +1321,8 @@ for i, tabName in ipairs(tabs) do
         end
         updateModuleList()
     end)
-    tabButtons[tabName] = btn
+    tabButtons[tabName] = {btn = btn, label = tabLabel, icon = tabIcon}
 end
-
 searchInput:GetPropertyChangedSignal("Text"):Connect(function()
     currentSearch = searchInput.Text
     if updateModuleList then updateModuleList() end
@@ -1174,21 +1333,22 @@ end)
 -- ==========================================
 local hudGui = createScreenGui("wexHUD", 999997)
 local watermark = Instance.new("Frame")
-watermark.Size = UDim2.new(0, 300, 0, 28)
+watermark.Size = UDim2.new(0, 340, 0, 30)
 watermark.Position = UDim2.new(0, 12, 0, 12)
 watermark.BackgroundColor3 = Theme.Glass
-watermark.BackgroundTransparency = 0.2
+watermark.BackgroundTransparency = 0.15
+watermark.Visible = functions.Visuals["Watermark"].enabled
 watermark.Parent = hudGui
-corner(watermark, 10); stroke(watermark, Theme.Accent, 1, 0.4)
+corner(watermark, 10); stroke(watermark, Theme.Accent, 1, 0.35)
 local wmG = Instance.new("UIGradient")
 wmG.Color = ColorSequence.new(Theme.Accent, Theme.Accent2)
 wmG.Rotation = 0
 wmG.Transparency = NumberSequence.new(0.85)
 wmG.Parent = watermark
-createWexsideLogo(watermark, 18, 3).Position = UDim2.new(0, 8, 0.5, -9)
+createWexsideLogo(watermark, 20, 3).Position = UDim2.new(0, 8, 0.5, -10)
 local wmText = Instance.new("TextLabel")
-wmText.Size = UDim2.new(1, -34, 1, 0)
-wmText.Position = UDim2.new(0, 32, 0, 0)
+wmText.Size = UDim2.new(1, -40, 1, 0)
+wmText.Position = UDim2.new(0, 34, 0, 0)
 wmText.BackgroundTransparency = 1
 wmText.Text = "WEXSIDE LIQUID"
 wmText.TextColor3 = Theme.Text
@@ -1199,21 +1359,54 @@ wmText.ZIndex = 3
 wmText.Parent = watermark
 local fpsAccum, fpsFrames = 0, 0
 RunService.RenderStepped:Connect(function(dt)
+    watermark.Visible = functions.Visuals["Watermark"].enabled
     fpsAccum = fpsAccum + dt
     fpsFrames = fpsFrames + 1
     if fpsAccum >= 0.5 then
         local fps = math.floor(fpsFrames / fpsAccum)
-        wmText.Text = string.format("WEXSIDE LIQUID  |  %d FPS", fps)
+        local ping = math.floor(LocalPlayer:GetNetworkPing() * 1000)
+        wmText.Text = string.format("WEXSIDE LIQUID  |  %d FPS  |  %d ms", fps, ping)
         fpsAccum, fpsFrames = 0, 0
     end
 end)
 
 -- ==========================================
--- ATTACK AURA
+-- ЛОГИКА ФУНКЦИЙ
 -- ==========================================
 local targetEntity = nil
 local attackAura = functions.Combat["Attack Aura"]
+local killAura = functions.Combat["Kill Aura"]
+local hitboxExpander = functions.Combat["Hitbox Expander"]
+local reachFunc = functions.Combat["Reach"]
+local silentAim = functions.Combat["Silent Aim"]
+local autoClicker = functions.Combat["Auto Clicker"]
+local speedFunc = functions.Movement["Speed"]
+local jumpFunc = functions.Movement["Super Jump"]
+local flyFunc = functions.Movement["Fly"]
+local infJump = functions.Movement["Infinite Jump"]
+local noClip = functions.Movement["No Clip"]
+local clickTP = functions.Movement["Click TP"]
+local orbitCam = functions.Movement["Orbit Camera"]
+local bhop = functions.Movement["Bunny Hop"]
+local fullbrightFunc = functions.Misc["Fullbright"]
+local antiAfkFunc = functions.Misc["Anti AFK"]
+local fpsBoost = functions.Misc["FPS Boost"]
+local noFog = functions.Misc["No Fog"]
+local customFOV = functions.Misc["Custom FOV"]
+local timeChanger = functions.Misc["Time Changer"]
+local gravityChanger = functions.Misc["Gravity Changer"]
+local disableSounds = functions.Misc["Disable Sounds"]
+local disableParticles = functions.Misc["Disable Particles"]
+local espFunc = functions.Visuals["ESP"]
+local targetEspFunc = functions.Visuals["Target ESP"]
+local targetHudFunc = functions.Visuals["Target HUD"]
+local optFunc = functions.Visuals["Optimization"]
+local tracerFunc = functions.Visuals["Tracer"]
+local nameESP = functions.Visuals["Name ESP"]
+local healthESP = functions.Visuals["Health ESP"]
+local crosshairFunc = functions.Visuals["Crosshair"]
 
+-- ATTACK AURA
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -1279,13 +1472,74 @@ task.spawn(function()
     end
 end)
 
--- ==========================================
--- SPEED / JUMP / FLY
--- ==========================================
-local speedFunc = functions.Movement["Speed"]
-local jumpFunc = functions.Movement["Super Jump"]
-local flyFunc = functions.Movement["Fly"]
+-- KILL AURA
+task.spawn(function()
+    while true do
+        task.wait(killAura.enabled and killAura.settings.delay or 0.5)
+        if killAura.enabled then
+            local char = LocalPlayer.Character
+            if char and char:FindFirstChild("HumanoidRootPart") then
+                local myPos = char.HumanoidRootPart.Position
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") and p.Character:FindFirstChild("Humanoid") and p.Character.Humanoid.Health > 0 then
+                        local d = (p.Character.HumanoidRootPart.Position - myPos).Magnitude
+                        if d <= killAura.settings.radius then
+                            pcall(function()
+                                char.HumanoidRootPart.CFrame = CFrame.lookAt(myPos, p.Character.HumanoidRootPart.Position)
+                            end)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
 
+-- HITBOX EXPANDER
+task.spawn(function()
+    local origSizes = {}
+    while true do
+        task.wait(0.5)
+        if hitboxExpander.enabled then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        if not origSizes[hrp] then origSizes[hrp] = hrp.Size end
+                        hrp.Size = Vector3.new(hitboxExpander.settings.size, hitboxExpander.settings.size, hitboxExpander.settings.size)
+                        hrp.Transparency = 0.7
+                        hrp.CanCollide = false
+                    end
+                end
+            end
+        else
+            for hrp, s in pairs(origSizes) do
+                if hrp and hrp.Parent then
+                    hrp.Size = s
+                    hrp.Transparency = 1
+                    hrp.CanCollide = false
+                end
+            end
+            origSizes = {}
+        end
+    end
+end)
+
+-- AUTO CLICKER
+task.spawn(function()
+    while true do
+        task.wait(autoClicker.enabled and (1 / autoClicker.settings.cps) or 0.2)
+        if autoClicker.enabled then
+            pcall(function()
+                local vu = game:GetService("VirtualUser")
+                vu:CaptureController()
+                vu:ClickButton1(Vector2.new())
+            end)
+        end
+    end
+end)
+
+-- SPEED / JUMP / FLY
 local flyBodyVelocity, flyBodyGyro, flyConnection
 local function stopFly()
     if flyBodyVelocity then flyBodyVelocity:Destroy() end
@@ -1326,6 +1580,66 @@ local function startFly()
     end)
 end
 
+-- INFINITE JUMP
+UserInputService.JumpRequest:Connect(function()
+    if infJump.enabled then
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- NO CLIP
+RunService.Stepped:Connect(function()
+    if noClip.enabled then
+        local char = LocalPlayer.Character
+        if char then
+            for _, p in ipairs(char:GetDescendants()) do
+                if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+            end
+        end
+    end
+end)
+
+-- CLICK TP
+UserInputService.InputBegan:Connect(function(input, gp)
+    if gp then return end
+    if clickTP.enabled and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        local mouse = LocalPlayer:GetMouse()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") and mouse.Hit then
+            char.HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+        end
+    end
+end)
+
+-- ORBIT CAMERA
+RunService.RenderStepped:Connect(function()
+    if orbitCam.enabled then
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local t = tick() * (orbitCam.settings.speed / 100)
+            local center = char.HumanoidRootPart.Position + Vector3.new(0, 5, 0)
+            Camera.CFrame = CFrame.new(center + Vector3.new(math.cos(t) * 15, 5, math.sin(t) * 15), center)
+        end
+    end
+end)
+
+-- BUNNY HOP
+RunService.Heartbeat:Connect(function()
+    if bhop.enabled then
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            local hum = char.Humanoid
+            if hum.MoveDirection.Magnitude > 0 and hum:GetState() == Enum.HumanoidStateType.Landed then
+                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end
+    end
+end)
+
+-- MAIN HEARTBEAT
 RunService.Heartbeat:Connect(function()
     local char = LocalPlayer.Character
     if char then
@@ -1337,11 +1651,11 @@ RunService.Heartbeat:Connect(function()
     end
     if flyFunc.enabled and not flyBodyVelocity then startFly()
     elseif not flyFunc.enabled and flyBodyVelocity then stopFly() end
+    -- FOV
+    if customFOV.enabled then Camera.FieldOfView = customFOV.settings.fov end
 end)
 
--- ==========================================
 -- CUSTOM SKY
--- ==========================================
 local oldAmbient, oldOutdoor
 local skyFunc = functions.Visuals["Custom Sky"]
 RunService.Heartbeat:Connect(function()
@@ -1359,10 +1673,7 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ==========================================
 -- ESP
--- ==========================================
-local espFunc = functions.Visuals["ESP"]
 local espCache = {}
 RunService.Heartbeat:Connect(function()
     if espFunc.enabled then
@@ -1388,10 +1699,7 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ==========================================
 -- TARGET ESP
--- ==========================================
-local targetEspFunc = functions.Visuals["Target ESP"]
 local MAX_PARTS = 32
 local partPool = {}
 for i = 1, MAX_PARTS do
@@ -1403,7 +1711,6 @@ for i = 1, MAX_PARTS do
     p.Parent = nil
     table.insert(partPool, p)
 end
-
 RunService.RenderStepped:Connect(function()
     for _, p in ipairs(partPool) do
         if p.Parent then p.Parent = nil end
@@ -1460,10 +1767,67 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
--- ==========================================
+-- NAME/HEALTH/TRACER ESP (Drawing API)
+local drawings = {}
+local function clearDrawings()
+    for _, d in pairs(drawings) do
+        pcall(function() d:Remove() end)
+    end
+    drawings = {}
+end
+
+RunService.RenderStepped:Connect(function()
+    clearDrawings()
+    if not (nameESP.enabled or healthESP.enabled or tracerFunc.enabled) then return end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local head = p.Character:FindFirstChild("Head")
+            local hum = p.Character:FindFirstChild("Humanoid")
+            if hrp and head and hum and hum.Health > 0 then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 2, 0))
+                if onScreen then
+                    if nameESP.enabled then
+                        local d = Drawing.new("Text")
+                        d.Text = p.Name
+                        d.Color = nameESP.settings.color
+                        d.Size = 14
+                        d.Center = true
+                        d.Outline = true
+                        d.Position = Vector2.new(screenPos.X, screenPos.Y - 20)
+                        d.Visible = true
+                        table.insert(drawings, d)
+                    end
+                    if healthESP.enabled then
+                        local d = Drawing.new("Text")
+                        d.Text = string.format("[%d HP]", math.floor(hum.Health))
+                        d.Color = healthESP.settings.color
+                        d.Size = 11
+                        d.Center = true
+                        d.Outline = true
+                        d.Position = Vector2.new(screenPos.X, screenPos.Y + 4)
+                        d.Visible = true
+                        table.insert(drawings, d)
+                    end
+                end
+                if tracerFunc.enabled then
+                    local spos, son = Camera:WorldToViewportPoint(hrp.Position)
+                    if son then
+                        local d = Drawing.new("Line")
+                        d.From = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y)
+                        d.To = Vector2.new(spos.X, spos.Y)
+                        d.Color = tracerFunc.settings.color
+                        d.Thickness = 1
+                        d.Visible = true
+                        table.insert(drawings, d)
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- FULLBRIGHT
--- ==========================================
-local fullbrightFunc = functions.Misc["Fullbright"]
 local oldBrightness, oldClockTime, oldFogEnd
 RunService.Heartbeat:Connect(function()
     if fullbrightFunc.enabled then
@@ -1484,10 +1848,7 @@ RunService.Heartbeat:Connect(function()
     end
 end)
 
--- ==========================================
 -- ANTI-AFK
--- ==========================================
-local antiAfkFunc = functions.Misc["Anti AFK"]
 task.spawn(function()
     while true do
         task.wait(antiAfkFunc.enabled and antiAfkFunc.settings.interval or 60)
@@ -1501,51 +1862,113 @@ task.spawn(function()
     end
 end)
 
--- ==========================================
--- ОПТИМИЗАЦИЯ
--- ==========================================
-local optFunc = functions.Visuals["Optimization"]
+-- FPS BOOST
+local fpsBoostConnection
+RunService.Heartbeat:Connect(function()
+    if fpsBoost.enabled then
+        if not fpsBoostConnection then
+            fpsBoostConnection = Workspace.DescendantAdded:Connect(function(d)
+                if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") then
+                    d.Enabled = false
+                end
+            end)
+        end
+        for _, d in ipairs(Workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") then
+                d.Enabled = false
+            end
+        end
+        for _, e in ipairs(Lighting:GetChildren()) do
+            if e:IsA("PostEffect") then e.Enabled = false end
+        end
+    elseif fpsBoostConnection then
+        fpsBoostConnection:Disconnect()
+        fpsBoostConnection = nil
+    end
+end)
+
+-- NO FOG
+RunService.Heartbeat:Connect(function()
+    if noFog.enabled then Lighting.FogEnd = 1e6 end
+end)
+
+-- TIME CHANGER
+RunService.Heartbeat:Connect(function()
+    if timeChanger.enabled then Lighting.ClockTime = timeChanger.settings.time end
+end)
+
+-- GRAVITY
+RunService.Heartbeat:Connect(function()
+    if gravityChanger.enabled then Workspace.Gravity = gravityChanger.settings.gravity end
+end)
+
+-- DISABLE SOUNDS
+local oldVolume = {}
+RunService.Heartbeat:Connect(function()
+    if disableSounds.enabled then
+        for _, s in ipairs(Workspace:GetDescendants()) do
+            if s:IsA("Sound") and s.Volume > 0 then
+                if not oldVolume[s] then oldVolume[s] = s.Volume end
+                s.Volume = 0
+            end
+        end
+    else
+        for s, v in pairs(oldVolume) do
+            if s and s.Parent then s.Volume = v end
+        end
+        oldVolume = {}
+    end
+end)
+
+-- DISABLE PARTICLES
+local oldParticles = {}
+RunService.Heartbeat:Connect(function()
+    if disableParticles.enabled then
+        for _, p in ipairs(Workspace:GetDescendants()) do
+            if p:IsA("ParticleEmitter") and p.Enabled then
+                if not oldParticles[p] then oldParticles[p] = true end
+                p.Enabled = false
+            end
+        end
+    else
+        for p in pairs(oldParticles) do
+            if p and p.Parent then p.Enabled = true end
+        end
+        oldParticles = {}
+    end
+end)
+
+-- OPTIMIZATION
 local optTextures, optEffects, optParticles = {}, {}, {}
 local optConnection, optScanned = nil, false
-
-local function optRegisterTextures(root)
-    for _, d in ipairs(root:GetDescendants()) do
-        if d:IsA("Decal") or d:IsA("Texture") then
-            if d.Transparency < 1 and not optTextures[d] then
-                optTextures[d] = d.Transparency; d.Transparency = 1
-            end
-        end
-    end
-end
-local function optRegisterEffects()
-    for _, e in ipairs(Lighting:GetChildren()) do
-        if e:IsA("PostEffect") and e.Enabled and not optEffects[e] then
-            optEffects[e] = true; e.Enabled = false
-        end
-    end
-end
-local function optRegisterParticles(root)
-    for _, d in ipairs(root:GetDescendants()) do
-        if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") then
-            if d.Enabled and not optParticles[d] then
-                optParticles[d] = true; d.Enabled = false
-            end
-        end
-    end
-end
 local function optEnable()
     if optScanned then return end
     optScanned = true
-    if optFunc.settings.textures then optRegisterTextures(Workspace) end
-    if optFunc.settings.effects then optRegisterEffects() end
-    if optFunc.settings.particles then optRegisterParticles(Workspace) end
+    if optFunc.settings.textures then
+        for _, d in ipairs(Workspace:GetDescendants()) do
+            if d:IsA("Decal") or d:IsA("Texture") then
+                if d.Transparency < 1 and not optTextures[d] then
+                    optTextures[d] = d.Transparency; d.Transparency = 1
+                end
+            end
+        end
+    end
+    if optFunc.settings.particles then
+        for _, d in ipairs(Workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") then
+                if d.Enabled and not optParticles[d] then
+                    optParticles[d] = true; d.Enabled = false
+                end
+            end
+        end
+    end
     optConnection = Workspace.DescendantAdded:Connect(function(d)
         if not optFunc.enabled then return end
         if optFunc.settings.textures and (d:IsA("Decal") or d:IsA("Texture")) then
             if d.Transparency < 1 and not optTextures[d] then
                 optTextures[d] = d.Transparency; d.Transparency = 1
             end
-        elseif optFunc.settings.particles and (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")) then
+        elseif optFunc.settings.particles and (d:IsA("ParticleEmitter") or d:IsA("Trail")) then
             if d.Enabled and not optParticles[d] then
                 optParticles[d] = true; d.Enabled = false
             end
@@ -1555,17 +1978,9 @@ end
 local function optDisable()
     optScanned = false
     if optConnection then optConnection:Disconnect(); optConnection = nil end
-    for d, t in pairs(optTextures) do
-        if d and d.Parent then d.Transparency = t end
-    end
+    for d, t in pairs(optTextures) do if d and d.Parent then d.Transparency = t end end
     optTextures = {}
-    for e in pairs(optEffects) do
-        if e and e.Parent then e.Enabled = true end
-    end
-    optEffects = {}
-    for d in pairs(optParticles) do
-        if d and d.Parent then d.Enabled = true end
-    end
+    for d in pairs(optParticles) do if d and d.Parent then d.Enabled = true end end
     optParticles = {}
 end
 RunService.Heartbeat:Connect(function()
@@ -1573,32 +1988,64 @@ RunService.Heartbeat:Connect(function()
     elseif optScanned then optDisable() end
 end)
 
--- ==========================================
+-- CROSSHAIR
+local crosshairGui = createScreenGui("wexCrosshair", 1000001)
+local crosshairFrame = Instance.new("Frame")
+crosshairFrame.Size = UDim2.new(0, 40, 0, 40)
+crosshairFrame.Position = UDim2.new(0.5, -20, 0.5, -20)
+crosshairFrame.BackgroundTransparency = 1
+crosshairFrame.Visible = false
+crosshairFrame.Parent = crosshairGui
+local crosshairParts = {}
+for i = 1, 4 do
+    local line = Instance.new("Frame")
+    line.BackgroundColor3 = Color3.new(1, 1, 1)
+    line.Size = UDim2.new(0, 2, 0, 8)
+    line.Parent = crosshairFrame
+    crosshairParts[i] = line
+end
+RunService.RenderStepped:Connect(function()
+    crosshairFrame.Visible = crosshairFunc.enabled
+    if crosshairFunc.enabled then
+        local s = crosshairFunc.settings.size
+        local c = crosshairFunc.settings.color
+        crosshairFrame.Size = UDim2.new(0, s * 4, 0, s * 4)
+        crosshairFrame.Position = UDim2.new(0.5, -s*2, 0.5, -s*2)
+        crosshairParts[1].Size = UDim2.new(0, 2, 0, s)
+        crosshairParts[1].Position = UDim2.new(0.5, -1, 0, 0)
+        crosshairParts[2].Size = UDim2.new(0, 2, 0, s)
+        crosshairParts[2].Position = UDim2.new(0.5, -1, 1, -s)
+        crosshairParts[3].Size = UDim2.new(0, s, 0, 2)
+        crosshairParts[3].Position = UDim2.new(0, 0, 0.5, -1)
+        crosshairParts[4].Size = UDim2.new(0, s, 0, 2)
+        crosshairParts[4].Position = UDim2.new(1, -s, 0.5, -1)
+        for _, p in ipairs(crosshairParts) do p.BackgroundColor3 = c end
+    end
+end)
+
 -- TARGET HUD
--- ==========================================
-local targetHudFunc = functions.Visuals["Target HUD"]
 local targetHud = Instance.new("Frame")
-targetHud.Size = UDim2.new(0, 220, 0, 70)
-targetHud.Position = UDim2.new(0.5, -110, 0.82, 0)
+targetHud.Size = UDim2.new(0, 240, 0, 76)
+targetHud.Position = UDim2.new(0.5, -120, 0.82, 0)
 targetHud.BackgroundColor3 = Theme.Glass
-targetHud.BackgroundTransparency = 0.1
+targetHud.BackgroundTransparency = 0.08
 targetHud.Visible = false
 targetHud.Parent = hudGui
-corner(targetHud, 12); stroke(targetHud, Theme.Accent, 1.5, 0.2)
+corner(targetHud, 14); stroke(targetHud, Theme.Accent, 1.5, 0.15)
 gradient(targetHud, Theme.Glass, Theme.Background, 135)
 local targetHudName = Instance.new("TextLabel")
-targetHudName.Size = UDim2.new(1, -20, 0, 20)
-targetHudName.Position = UDim2.new(0, 10, 0, 6)
+targetHudName.Size = UDim2.new(1, -20, 0, 22)
+targetHudName.Position = UDim2.new(0, 12, 0, 8)
 targetHudName.BackgroundTransparency = 1
 targetHudName.Text = "Target"
 targetHudName.TextColor3 = Theme.Text
 targetHudName.Font = Enum.Font.GothamBold
-targetHudName.TextSize = 13
+targetHudName.TextSize = 14
 targetHudName.TextXAlignment = Enum.TextXAlignment.Left
 targetHudName.Parent = targetHud
 local targetHudBar = Instance.new("Frame")
-targetHudBar.Size = UDim2.new(1, -20, 0, 8)
-targetHudBar.Position = UDim2.new(0, 10, 0, 34)
+targetHudBar.Size = UDim2.new(1, -24, 0, 8)
+targetHudBar.Position = UDim2.new(0, 12, 0, 38)
 targetHudBar.BackgroundColor3 = Theme.Element
 targetHudBar.Parent = targetHud
 corner(targetHudBar, 4)
@@ -1608,8 +2055,8 @@ targetHudFill.BackgroundColor3 = Theme.Success
 targetHudFill.Parent = targetHudBar
 corner(targetHudFill, 4); gradient(targetHudFill, Theme.Success, Theme.Accent, 0)
 local targetHudHP = Instance.new("TextLabel")
-targetHudHP.Size = UDim2.new(1, -20, 0, 14)
-targetHudHP.Position = UDim2.new(0, 10, 0, 46)
+targetHudHP.Size = UDim2.new(1, -24, 0, 14)
+targetHudHP.Position = UDim2.new(0, 12, 0, 52)
 targetHudHP.BackgroundTransparency = 1
 targetHudHP.Text = "HP: 100"
 targetHudHP.TextColor3 = Theme.TextDim
@@ -1617,7 +2064,6 @@ targetHudHP.Font = Enum.Font.GothamMedium
 targetHudHP.TextSize = 10
 targetHudHP.TextXAlignment = Enum.TextXAlignment.Left
 targetHudHP.Parent = targetHud
-
 RunService.RenderStepped:Connect(function()
     if targetHudFunc.enabled and targetEntity and targetEntity.Character then
         local hum = targetEntity.Character:FindFirstChild("Humanoid")
@@ -1635,7 +2081,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- ==========================================
--- ФИНАЛЬНЫЕ ПРИВЯЗКИ
+-- ФИНАЛ
 -- ==========================================
 updateModuleList()
 
@@ -1650,13 +2096,11 @@ local function toggleMenu()
         Tween:Create(blurEffect, TI_Smooth, {Size = 0}):Play()
     end
 end
-
 toggleButton.MouseButton1Click:Connect(function()
     if dragMoved then return end
     playSfx("click")
     toggleMenu()
 end)
-
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
     if input.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end
