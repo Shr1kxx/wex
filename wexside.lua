@@ -1,7 +1,7 @@
--- Wexside Liquid Glass v3.0 | Author: Shrikxx | Swill Way
--- v3.0: Ресайз панели, неоновый градиентный бордер, живой фон с частицами,
---        фикс оптимизации (кэш + точечная очистка), плавный скролл-бар,
---        тултипы, звуки UI, анимация переключения табов, компактный режим.
+-- Wexside Liquid Glass v3.2 | Author: Shrikxx | Swill Way
+-- v3.2 FIX: forward-declare updateModuleList, sword-логика выше рендера,
+--           защита resetSwordOffset, корректный порядок объявлений.
+-- Меню открывается по кнопке и по RightShift. Sword Offset работает.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -28,7 +28,6 @@ local Theme = {
     Accent       = Color3.fromRGB(138, 92, 246),
     Accent2      = Color3.fromRGB(79, 70, 229),
     Accent3      = Color3.fromRGB(236, 72, 153),
-    Accent4      = Color3.fromRGB(34, 211, 238),
     Text         = Color3.fromRGB(245, 245, 255),
     TextDim      = Color3.fromRGB(140, 140, 165),
     Success      = Color3.fromRGB(34, 197, 94),
@@ -38,12 +37,12 @@ local Theme = {
 }
 
 local Tween = TweenService
-local TI_Fast    = TweenInfo.new(0.14, Enum.EasingStyle.Quad,  Enum.EasingDirection.Out)
-local TI_Smooth  = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-local TI_Bounce  = TweenInfo.new(0.42, Enum.EasingStyle.Back,  Enum.EasingDirection.Out)
+local TI_Fast   = TweenInfo.new(0.14, Enum.EasingStyle.Quad,  Enum.EasingDirection.Out)
+local TI_Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TI_Bounce = TweenInfo.new(0.42, Enum.EasingStyle.Back,  Enum.EasingDirection.Out)
 
 -- ==========================================
--- ЗВУКИ UI (программные, без ассетов)
+-- ЗВУКИ
 -- ==========================================
 local function createUISound(id, vol)
     local s = Instance.new("Sound")
@@ -53,16 +52,14 @@ local function createUISound(id, vol)
     return s
 end
 local sfx = {
-    hover = createUISound("12221967", 0.08),
-    click = createUISound("12221969", 0.15),
+    hover  = createUISound("12221967", 0.08),
+    click  = createUISound("12221969", 0.15),
     toggle = createUISound("12221967", 0.18),
 }
 local function playSfx(name)
     local s = sfx[name]
     if s then
-        local c = s:Clone()
-        c.Parent = SoundService
-        c:Play()
+        local c = s:Clone(); c.Parent = SoundService; c:Play()
         task.delay(1, function() c:Destroy() end)
     end
 end
@@ -133,18 +130,17 @@ local function createWexsideLogo(parent, size, zindex)
 end
 
 -- ==========================================
--- ТУЛТИП-СИСТЕМА
+-- ТУЛТИП
 -- ==========================================
 local tooltipGui = createScreenGui("wexTooltip", 1000002)
 local tooltip = Instance.new("Frame")
-tooltip.Size = UDim2.new(0, 150, 0, 28)
+tooltip.Size = UDim2.new(0, 150, 0, 26)
 tooltip.BackgroundColor3 = Theme.Background
 tooltip.BackgroundTransparency = 0.1
 tooltip.Visible = false
 tooltip.ZIndex = 9999
 tooltip.Parent = tooltipGui
 corner(tooltip, 6); stroke(tooltip, Theme.Accent, 1, 0.3)
-
 local tooltipText = Instance.new("TextLabel")
 tooltipText.Size = UDim2.new(1, -12, 1, 0)
 tooltipText.Position = UDim2.new(0, 6, 0, 0)
@@ -155,7 +151,6 @@ tooltipText.Font = Enum.Font.GothamMedium
 tooltipText.TextSize = 11
 tooltipText.ZIndex = 10000
 tooltipText.Parent = tooltip
-
 local function attachTooltip(element, text)
     element.MouseEnter:Connect(function()
         tooltipText.Text = text
@@ -164,9 +159,7 @@ local function attachTooltip(element, text)
         tooltip.Position = UDim2.new(0, element.AbsolutePosition.X, 0, element.AbsolutePosition.Y - 30)
         tooltip.Visible = true
     end)
-    element.MouseLeave:Connect(function()
-        tooltip.Visible = false
-    end)
+    element.MouseLeave:Connect(function() tooltip.Visible = false end)
 end
 
 -- ==========================================
@@ -180,7 +173,6 @@ blurEffect.Parent = Lighting
 -- КНОПКА ВЫЗОВА
 -- ==========================================
 local buttonGui = createScreenGui("wexButtonGui", 1000000)
-
 local toggleButton = Instance.new("TextButton")
 toggleButton.Size = UDim2.new(0, 56, 0, 56)
 toggleButton.Position = UDim2.new(1, -76, 0, 22)
@@ -193,8 +185,7 @@ toggleButton.ZIndex = 10
 toggleButton.Parent = buttonGui
 corner(toggleButton, 28)
 local btnStroke = stroke(toggleButton, Theme.Accent, 2, 0.2)
-local btnGrad = gradient(toggleButton, Theme.Accent, Theme.Accent2, 45, NumberSequence.new(0.75))
-
+gradient(toggleButton, Theme.Accent, Theme.Accent2, 45, NumberSequence.new(0.75))
 local glow = Instance.new("Frame")
 glow.Size = UDim2.new(1, 14, 1, 14)
 glow.Position = UDim2.new(0, -7, 0, -7)
@@ -203,65 +194,38 @@ glow.BackgroundTransparency = 0.85
 glow.ZIndex = 9
 glow.Parent = toggleButton
 corner(glow, 35)
-
 createWexsideLogo(toggleButton, 32, 12).Position = UDim2.new(0.5, -16, 0.5, -16)
 
--- Пульсация + вращение градиента
 task.spawn(function()
-    local rot = 45
     while toggleButton.Parent do
-        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-            BackgroundTransparency = 0.95
-        }):Play()
+        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.95}):Play()
         task.wait(1.2)
-        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-            BackgroundTransparency = 0.78
-        }):Play()
+        Tween:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {BackgroundTransparency = 0.78}):Play()
         task.wait(1.2)
     end
 end)
 
-task.spawn(function()
-    while toggleButton.Parent do
-        task.wait(0.1)
-        local g = toggleButton:FindFirstChildOfClass("UIGradient")
-        if g then g.Rotation = (g.Rotation + 4) % 360 end
-    end
-end)
-
--- Drag
 local draggingBtn, dragMoved = false, false
 local dragStartBtn, startPosBtn
 local DRAG_THRESHOLD = 6
-
 toggleButton.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         draggingBtn = true; dragMoved = false
         dragStartBtn = input.Position; startPosBtn = toggleButton.Position
     end
 end)
 UserInputService.InputChanged:Connect(function(input)
     if not draggingBtn then return end
-    if input.UserInputType ~= Enum.UserInputType.MouseMovement
-    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
     local delta = input.Position - dragStartBtn
-    if not dragMoved and (math.abs(delta.X) > DRAG_THRESHOLD or math.abs(delta.Y) > DRAG_THRESHOLD) then
-        dragMoved = true
-    end
+    if not dragMoved and (math.abs(delta.X) > DRAG_THRESHOLD or math.abs(delta.Y) > DRAG_THRESHOLD) then dragMoved = true end
     if dragMoved then
-        toggleButton.Position = UDim2.new(
-            startPosBtn.X.Scale, startPosBtn.X.Offset + delta.X,
-            startPosBtn.Y.Scale, startPosBtn.Y.Offset + delta.Y)
+        toggleButton.Position = UDim2.new(startPosBtn.X.Scale, startPosBtn.X.Offset + delta.X, startPosBtn.Y.Scale, startPosBtn.Y.Offset + delta.Y)
     end
 end)
 UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        draggingBtn = false
-    end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then draggingBtn = false end
 end)
-
 toggleButton.MouseEnter:Connect(function()
     playSfx("hover")
     Tween:Create(toggleButton, TI_Fast, {Size = UDim2.new(0, 62, 0, 62), BackgroundTransparency = 0}):Play()
@@ -290,11 +254,10 @@ mainFrame.BackgroundTransparency = 0.08
 mainFrame.BorderSizePixel = 0
 mainFrame.Parent = gui
 corner(mainFrame, 18)
-local mainStroke = stroke(mainFrame, Theme.Accent, 1.5, 0.4)
+stroke(mainFrame, Theme.Accent, 1.5, 0.4)
 gradient(mainFrame, Theme.Glass, Theme.Background, 135)
 mainFrame.Active = true; mainFrame.Draggable = true
 
--- Анимированный градиентный бордер
 task.spawn(function()
     local angle = 0
     while mainFrame.Parent do
@@ -305,9 +268,7 @@ task.spawn(function()
     end
 end)
 
--- ==========================================
--- РЕСАЙЗ (правый нижний угол)
--- ==========================================
+-- Ресайз
 local resizeHandle = Instance.new("TextButton")
 resizeHandle.Size = UDim2.new(0, 20, 0, 20)
 resizeHandle.Position = UDim2.new(1, -24, 1, -24)
@@ -315,8 +276,6 @@ resizeHandle.BackgroundTransparency = 1
 resizeHandle.Text = ""
 resizeHandle.ZIndex = 100
 resizeHandle.Parent = mainFrame
-
--- Визуальный уголок
 for i = 1, 3 do
     local dot = Instance.new("Frame")
     dot.Size = UDim2.new(0, 4, 0, 4)
@@ -327,41 +286,27 @@ for i = 1, 3 do
     dot.Parent = mainFrame
     corner(dot, 2)
 end
-
 local resizing = false
-local resizeStart, startSize, startPos
-local RESIZE_THRESHOLD = 5
-
+local resizeStart, startSize
 resizeHandle.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = true
-        resizeStart = input.Position
-        startSize = mainFrame.AbsoluteSize
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = true; resizeStart = input.Position; startSize = mainFrame.AbsoluteSize
     end
 end)
-
 UserInputService.InputChanged:Connect(function(input)
     if not resizing then return end
-    if input.UserInputType ~= Enum.UserInputType.MouseMovement
-    and input.UserInputType ~= Enum.UserInputType.Touch then return end
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
     local delta = input.Position - resizeStart
     local newW = math.clamp(startSize.X + delta.X, MIN_W, MAX_W)
     local newH = math.clamp(startSize.Y + delta.Y, MIN_H, MAX_H)
     mainFrame.Size = UDim2.new(0, newW, 0, newH)
     currentW, currentH = newW, newH
 end)
-
 UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-    or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = false
-    end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then resizing = false end
 end)
 
--- ==========================================
--- ВЕРХНЯЯ ПАНЕЛЬ
--- ==========================================
+-- Топ-бар
 local topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 56)
 topBar.BackgroundColor3 = Theme.GlassLight
@@ -403,7 +348,7 @@ versionTag.Size = UDim2.new(0, 60, 0, 18)
 versionTag.Position = UDim2.new(0, 150, 0.5, -9)
 versionTag.BackgroundColor3 = Theme.Accent
 versionTag.BackgroundTransparency = 0.7
-versionTag.Text = "v3.0"
+versionTag.Text = "v3.2"
 versionTag.TextColor3 = Theme.Text
 versionTag.Font = Enum.Font.GothamBold
 versionTag.TextSize = 10
@@ -411,7 +356,6 @@ versionTag.ZIndex = 5
 versionTag.Parent = topBar
 corner(versionTag, 6); stroke(versionTag, Theme.Accent, 1, 0.4)
 
--- Поиск
 local searchBox = Instance.new("Frame")
 searchBox.Size = UDim2.new(0, 200, 0, 32)
 searchBox.Position = UDim2.new(0.5, -30, 0.5, -16)
@@ -420,7 +364,6 @@ searchBox.BackgroundTransparency = 0.4
 searchBox.ZIndex = 5
 searchBox.Parent = topBar
 corner(searchBox, 8); stroke(searchBox, Theme.Stroke, 1, 0.85)
-
 local searchIcon = Instance.new("TextLabel")
 searchIcon.Size = UDim2.new(0, 24, 1, 0)
 searchIcon.Position = UDim2.new(0, 6, 0, 0)
@@ -430,7 +373,6 @@ searchIcon.TextColor3 = Theme.TextDim
 searchIcon.TextSize = 12
 searchIcon.ZIndex = 6
 searchIcon.Parent = searchBox
-
 local searchInput = Instance.new("TextBox")
 searchInput.Size = UDim2.new(1, -34, 1, 0)
 searchInput.Position = UDim2.new(0, 30, 0, 0)
@@ -446,7 +388,6 @@ searchInput.ClearTextOnFocus = false
 searchInput.ZIndex = 6
 searchInput.Parent = searchBox
 
--- Сворачивание / закрытие
 local minimizeBtn = Instance.new("TextButton")
 minimizeBtn.Size = UDim2.new(0, 28, 0, 28)
 minimizeBtn.Position = UDim2.new(1, -76, 0.5, -14)
@@ -464,11 +405,8 @@ local minimized = false
 minimizeBtn.MouseButton1Click:Connect(function()
     playSfx("click")
     minimized = not minimized
-    if minimized then
-        mainFrame.Size = UDim2.new(0, currentW, 0, 56)
-    else
-        mainFrame.Size = UDim2.new(0, currentW, 0, currentH)
-    end
+    if minimized then mainFrame.Size = UDim2.new(0, currentW, 0, 56)
+    else mainFrame.Size = UDim2.new(0, currentW, 0, currentH) end
 end)
 
 local closeBtn = Instance.new("TextButton")
@@ -498,9 +436,7 @@ closeBtn.MouseButton1Click:Connect(function()
     Tween:Create(blurEffect, TI_Smooth, {Size = 0}):Play()
 end)
 
--- ==========================================
--- ЛЕВАЯ ПАНЕЛЬ (табы)
--- ==========================================
+-- Левая панель
 local leftPanel = Instance.new("Frame")
 leftPanel.Size = UDim2.new(0, 180, 1, -76)
 leftPanel.Position = UDim2.new(0, 10, 0, 66)
@@ -516,80 +452,7 @@ tabsFrame.Position = UDim2.new(0, 8, 0, 10)
 tabsFrame.BackgroundTransparency = 1
 tabsFrame.Parent = leftPanel
 
-local tabIcons = {Combat = "⚔", Movement = "🏃", Player = "👤", Misc = "🎲", Visuals = "👁"}
-local tabs = {"Combat", "Movement", "Player", "Misc", "Visuals"}
-local currentTab = "Combat"
-local tabButtons = {}
-
-for i, tabName in ipairs(tabs) do
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(1, 0, 0, 42)
-    btn.Position = UDim2.new(0, 0, 0, (i - 1) * 48)
-    btn.BackgroundColor3 = (tabName == currentTab) and Theme.Element or Theme.GlassLight
-    btn.BackgroundTransparency = (tabName == currentTab) and 0 or 1
-    btn.Text = "  " .. (tabIcons[tabName] or "") .. "  " .. tabName
-    btn.TextColor3 = (tabName == currentTab) and Theme.Text or Theme.TextDim
-    btn.TextXAlignment = Enum.TextXAlignment.Left
-    btn.Font = Enum.Font.GothamBold
-    btn.TextSize = 13
-    btn.AutoButtonColor = false
-    btn.Parent = tabsFrame
-    corner(btn, 10)
-
-    if tabName == currentTab then
-        local ind = Instance.new("Frame")
-        ind.Size = UDim2.new(0, 4, 0, 22)
-        ind.Position = UDim2.new(0, -1, 0.5, -11)
-        ind.BackgroundColor3 = Theme.Accent
-        ind.Name = "Indicator"
-        ind.Parent = btn
-        corner(ind, 2)
-    end
-
-    btn.MouseEnter:Connect(function()
-        playSfx("hover")
-        if currentTab ~= tabName then
-            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.ElementHover, BackgroundTransparency = 0.3, TextColor3 = Theme.Text}):Play()
-        end
-    end)
-    btn.MouseLeave:Connect(function()
-        if currentTab ~= tabName then
-            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.GlassLight, BackgroundTransparency = 1, TextColor3 = Theme.TextDim}):Play()
-        end
-    end)
-
-    btn.MouseButton1Click:Connect(function()
-        if currentTab == tabName then return end
-        playSfx("click")
-        currentTab = tabName
-        for name, b in pairs(tabButtons) do
-            local active = (name == currentTab)
-            Tween:Create(b, TI_Fast, {
-                BackgroundColor3 = active and Theme.Element or Theme.GlassLight,
-                BackgroundTransparency = active and 0 or 1,
-                TextColor3 = active and Theme.Text or Theme.TextDim,
-            }):Play()
-            local ind = b:FindFirstChild("Indicator")
-            if active and not ind then
-                local n = Instance.new("Frame")
-                n.Size = UDim2.new(0, 4, 0, 22)
-                n.Position = UDim2.new(0, -1, 0.5, -11)
-                n.BackgroundColor3 = Theme.Accent
-                n.Name = "Indicator"
-                n.Parent = b
-                corner(n, 2)
-            elseif not active and ind then
-                ind:Destroy()
-            end
-        end
-        updateModuleList()
-    end)
-    tabButtons[tabName] = btn
-end
-
--- ==========================================
--- ПРАВАЯ ПАНЕЛЬ
--- ==========================================
+-- Правая панель (нужна до updateModuleList)
 local rightPanel = Instance.new("Frame")
 rightPanel.Size = UDim2.new(1, -210, 1, -76)
 rightPanel.Position = UDim2.new(0, 200, 0, 66)
@@ -615,12 +478,10 @@ moduleContainer.Size = UDim2.new(1, 0, 0, 0)
 moduleContainer.BackgroundTransparency = 1
 moduleContainer.Parent = scrollFrame
 
--- ==========================================
--- МОДАЛКА НАСТРОЕК
--- ==========================================
+-- Модалка настроек
 local settingsModal = Instance.new("Frame")
-settingsModal.Size = UDim2.new(0, 310, 0, 360)
-settingsModal.Position = UDim2.new(0.5, -155, 0.5, -180)
+settingsModal.Size = UDim2.new(0, 320, 0, 400)
+settingsModal.Position = UDim2.new(0.5, -160, 0.5, -200)
 settingsModal.BackgroundColor3 = Theme.Background
 settingsModal.BackgroundTransparency = 0.05
 settingsModal.BorderSizePixel = 0
@@ -672,9 +533,10 @@ settingsContent.ZIndex = 51
 settingsContent.Parent = settingsModal
 
 -- ==========================================
--- КОМПОНЕНТЫ
+-- КОМПОНЕНТЫ НАСТРОЕК
 -- ==========================================
-local function createSlider(parent, text, min, max, default, callback)
+local function createSlider(parent, text, min, max, default, callback, step)
+    step = step or 1
     local c = Instance.new("Frame")
     c.Size = UDim2.new(1, -8, 0, 48)
     c.BackgroundTransparency = 1
@@ -737,9 +599,11 @@ local function createSlider(parent, text, min, max, default, callback)
     UserInputService.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local rel = math.clamp((input.Position.X - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
-            local val = math.floor(min + (max - min) * rel)
-            fill.Size = UDim2.new(rel, 0, 1, 0)
-            knob.Position = UDim2.new(rel, -6, 0.5, -6)
+            local val = min + (max - min) * rel
+            val = math.floor(val / step + 0.5) * step
+            val = math.clamp(val, min, max)
+            fill.Size = UDim2.new((val - min) / (max - min), 0, 1, 0)
+            knob.Position = UDim2.new((val - min) / (max - min), -6, 0.5, -6)
             vL.Text = tostring(val)
             callback(val)
         end
@@ -905,6 +769,32 @@ local function createDropdown(parent, text, options, default, callback)
     end)
 end
 
+local function createActionButton(parent, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -8, 0, 32)
+    btn.BackgroundColor3 = Theme.Accent
+    btn.BackgroundTransparency = 0.2
+    btn.Text = text
+    btn.TextColor3 = Theme.Text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 12
+    btn.AutoButtonColor = false
+    btn.ZIndex = 52
+    btn.Parent = parent
+    corner(btn, 8); stroke(btn, Theme.Accent, 1, 0.3)
+    btn.MouseEnter:Connect(function()
+        playSfx("hover")
+        Tween:Create(btn, TI_Fast, {BackgroundTransparency = 0}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        Tween:Create(btn, TI_Fast, {BackgroundTransparency = 0.2}):Play()
+    end)
+    btn.MouseButton1Click:Connect(function()
+        playSfx("click")
+        callback()
+    end)
+end
+
 -- ==========================================
 -- ФУНКЦИИ
 -- ==========================================
@@ -915,6 +805,11 @@ local functions = {
             settings = {radius = 30},
             enabled = false,
             priorityTarget = nil, lastHitTime = 0
+        },
+        ["Sword Offset"] = {
+            desc = "Меняет позицию меча в руке.",
+            settings = {x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0},
+            enabled = false,
         },
     },
     Movement = {
@@ -941,10 +836,80 @@ local functions = {
 }
 
 -- ==========================================
--- РЕНДЕР СПИСКА
+-- SWORD OFFSET (выше рендера!)
+-- ==========================================
+local swordFunc = functions.Combat["Sword Offset"]
+
+local function getGrip()
+    local char = LocalPlayer.Character
+    if not char then return nil end
+    local rightHand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+    if not rightHand then return nil end
+    local grip = rightHand:FindFirstChild("RightGrip")
+    if grip and (grip:IsA("Motor6D") or grip:IsA("Weld")) then return grip end
+    for _, m in ipairs(rightHand:GetChildren()) do
+        if m:IsA("Motor6D") and m.Name:lower():find("grip") then return m end
+    end
+    return nil
+end
+
+local function buildOffsetCFrame(s)
+    return CFrame.new(s.x / 10, s.y / 10, s.z / 10)
+        * CFrame.Angles(math.rad(s.rx), math.rad(s.ry), math.rad(s.rz))
+end
+
+local function applySwordOffset()
+    local grip = getGrip()
+    if not grip then return end
+    if not grip:GetAttribute("WexOrigC0") then
+        grip:SetAttribute("WexOrigC0", grip.C0)
+    end
+    local orig = grip:GetAttribute("WexOrigC0")
+    if swordFunc.enabled then
+        grip.C0 = orig * buildOffsetCFrame(swordFunc.settings)
+    else
+        grip.C0 = orig
+    end
+end
+
+-- forward declare updateModuleList ПЕРЕД resetSwordOffset
+local updateModuleList
+
+local function resetSwordOffset()
+    swordFunc.settings.x = 0; swordFunc.settings.y = 0; swordFunc.settings.z = 0
+    swordFunc.settings.rx = 0; swordFunc.settings.ry = 0; swordFunc.settings.rz = 0
+    local grip = getGrip()
+    if grip and grip:GetAttribute("WexOrigC0") then
+        grip.C0 = grip:GetAttribute("WexOrigC0")
+    end
+    if updateModuleList and currentTab == "Combat" then updateModuleList() end
+end
+
+local function hookCharacter(char)
+    local rightHand = char:WaitForChild("RightHand", 5) or char:WaitForChild("Right Arm", 5)
+    if not rightHand then return end
+    rightHand.ChildAdded:Connect(function(child)
+        if child.Name == "RightGrip" or (child:IsA("Motor6D") and child.Name:lower():find("grip")) then
+            task.wait(0.05)
+            if swordFunc.enabled then applySwordOffset() end
+        end
+    end)
+end
+
+if LocalPlayer.Character then hookCharacter(LocalPlayer.Character) end
+LocalPlayer.CharacterAdded:Connect(hookCharacter)
+
+RunService.Heartbeat:Connect(function()
+    if swordFunc.enabled then applySwordOffset() end
+end)
+
+-- ==========================================
+-- РЕНДЕР СПИСКА (объявление через присвоение)
 -- ==========================================
 local currentSearch = ""
-function updateModuleList()
+local currentTab = "Combat"
+
+updateModuleList = function()
     for _, ch in ipairs(moduleContainer:GetChildren()) do
         if ch:IsA("Frame") then ch:Destroy() end
     end
@@ -972,7 +937,6 @@ function updateModuleList()
             activityBar.Name = "ActivityBar"
             activityBar.Parent = card
             corner(activityBar, 2)
-
             if data.enabled then
                 card.BackgroundTransparency = 0.35
                 gradient(activityBar, Theme.Accent, Theme.Accent3, 90)
@@ -1037,34 +1001,23 @@ function updateModuleList()
             toggle.MouseButton1Click:Connect(function()
                 playSfx("toggle")
                 data.enabled = not data.enabled
-                Tween:Create(toggle, TI_Fast, {
-                    BackgroundColor3 = data.enabled and Theme.Success or Theme.Element
-                }):Play()
+                Tween:Create(toggle, TI_Fast, {BackgroundColor3 = data.enabled and Theme.Success or Theme.Element}):Play()
                 toggle.Text = data.enabled and "ON" or "OFF"
                 if data.enabled then
-                    Tween:Create(activityBar, TI_Smooth, {
-                        Size = UDim2.new(0, 3, 0, 34),
-                        Position = UDim2.new(0, 0, 0.5, -17)
-                    }):Play()
+                    Tween:Create(activityBar, TI_Smooth, {Size = UDim2.new(0, 3, 0, 34), Position = UDim2.new(0, 0, 0.5, -17)}):Play()
                     Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.35}):Play()
                 else
-                    Tween:Create(activityBar, TI_Smooth, {
-                        Size = UDim2.new(0, 3, 0, 0),
-                        Position = UDim2.new(0, 0, 0.5, 0)
-                    }):Play()
+                    Tween:Create(activityBar, TI_Smooth, {Size = UDim2.new(0, 3, 0, 0), Position = UDim2.new(0, 0, 0.5, 0)}):Play()
                     Tween:Create(card, TI_Smooth, {BackgroundTransparency = 0.5}):Play()
+                    if data == swordFunc then resetSwordOffset() end
                 end
             end)
 
             card.MouseEnter:Connect(function()
-                if not data.enabled then
-                    Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.35}):Play()
-                end
+                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.35}):Play() end
             end)
             card.MouseLeave:Connect(function()
-                if not data.enabled then
-                    Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.5}):Play()
-                end
+                if not data.enabled then Tween:Create(card, TI_Fast, {BackgroundTransparency = 0.5}):Play() end
             end)
 
             gearBtn.MouseButton1Click:Connect(function()
@@ -1074,6 +1027,7 @@ function updateModuleList()
                 for _, cc in ipairs(settingsContent:GetChildren()) do cc:Destroy() end
                 local sy = 0
                 local hasS = false
+
                 for sName, sVal in pairs(data.settings) do
                     hasS = true
                     if sName == "color" then
@@ -1083,14 +1037,31 @@ function updateModuleList()
                         createDropdown(settingsContent, "Режим", {"Мечи", "Призраки", "Кольцо"}, sVal, function(o) data.settings.mode = o end)
                         sy = sy + 52
                     elseif type(sVal) == "number" then
-                        createSlider(settingsContent, sName, 1, 100, sVal, function(v) data.settings[sName] = v end)
+                        local min, max, step = 1, 100, 1
+                        if data == swordFunc then
+                            if sName == "x" or sName == "y" or sName == "z" then
+                                min, max, step = -50, 50, 1
+                            elseif sName == "rx" or sName == "ry" or sName == "rz" then
+                                min, max, step = -180, 180, 5
+                            end
+                        end
+                        createSlider(settingsContent, sName, min, max, sVal, function(v) data.settings[sName] = v end, step)
                         sy = sy + 52
                     elseif type(sVal) == "boolean" then
                         createCheckbox(settingsContent, sName, sVal, function(s) data.settings[sName] = s end)
                         sy = sy + 36
                     end
                 end
-                if not hasS then
+
+                if data == swordFunc then
+                    sy = sy + 40
+                    createActionButton(settingsContent, "🔄 Сбросить", function()
+                        resetSwordOffset()
+                        settingsModal.Visible = false
+                    end)
+                end
+
+                if not hasS and data ~= swordFunc then
                     local e = Instance.new("TextLabel")
                     e.Size = UDim2.new(1, 0, 0, 40)
                     e.BackgroundTransparency = 1
@@ -1123,9 +1094,79 @@ function updateModuleList()
     scrollFrame.CanvasSize = UDim2.new(0, 0, 0, y)
 end
 
+-- ==========================================
+-- ТАБЫ (после updateModuleList!)
+-- ==========================================
+local tabIcons = {Combat = "⚔", Movement = "🏃", Player = "👤", Misc = "🎲", Visuals = "👁"}
+local tabs = {"Combat", "Movement", "Player", "Misc", "Visuals"}
+local tabButtons = {}
+
+for i, tabName in ipairs(tabs) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, 0, 0, 42)
+    btn.Position = UDim2.new(0, 0, 0, (i - 1) * 48)
+    btn.BackgroundColor3 = (tabName == currentTab) and Theme.Element or Theme.GlassLight
+    btn.BackgroundTransparency = (tabName == currentTab) and 0 or 1
+    btn.Text = "  " .. (tabIcons[tabName] or "") .. "  " .. tabName
+    btn.TextColor3 = (tabName == currentTab) and Theme.Text or Theme.TextDim
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 13
+    btn.AutoButtonColor = false
+    btn.Parent = tabsFrame
+    corner(btn, 10)
+    if tabName == currentTab then
+        local ind = Instance.new("Frame")
+        ind.Size = UDim2.new(0, 4, 0, 22)
+        ind.Position = UDim2.new(0, -1, 0.5, -11)
+        ind.BackgroundColor3 = Theme.Accent
+        ind.Name = "Indicator"
+        ind.Parent = btn
+        corner(ind, 2)
+    end
+    btn.MouseEnter:Connect(function()
+        playSfx("hover")
+        if currentTab ~= tabName then
+            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.ElementHover, BackgroundTransparency = 0.3, TextColor3 = Theme.Text}):Play()
+        end
+    end)
+    btn.MouseLeave:Connect(function()
+        if currentTab ~= tabName then
+            Tween:Create(btn, TI_Fast, {BackgroundColor3 = Theme.GlassLight, BackgroundTransparency = 1, TextColor3 = Theme.TextDim}):Play()
+        end
+    end)
+    btn.MouseButton1Click:Connect(function()
+        if currentTab == tabName then return end
+        playSfx("click")
+        currentTab = tabName
+        for name, b in pairs(tabButtons) do
+            local active = (name == currentTab)
+            Tween:Create(b, TI_Fast, {
+                BackgroundColor3 = active and Theme.Element or Theme.GlassLight,
+                BackgroundTransparency = active and 0 or 1,
+                TextColor3 = active and Theme.Text or Theme.TextDim,
+            }):Play()
+            local ind = b:FindFirstChild("Indicator")
+            if active and not ind then
+                local n = Instance.new("Frame")
+                n.Size = UDim2.new(0, 4, 0, 22)
+                n.Position = UDim2.new(0, -1, 0.5, -11)
+                n.BackgroundColor3 = Theme.Accent
+                n.Name = "Indicator"
+                n.Parent = b
+                corner(n, 2)
+            elseif not active and ind then
+                ind:Destroy()
+            end
+        end
+        updateModuleList()
+    end)
+    tabButtons[tabName] = btn
+end
+
 searchInput:GetPropertyChangedSignal("Text"):Connect(function()
     currentSearch = searchInput.Text
-    updateModuleList()
+    if updateModuleList then updateModuleList() end
 end)
 
 -- ==========================================
@@ -1144,9 +1185,7 @@ wmG.Color = ColorSequence.new(Theme.Accent, Theme.Accent2)
 wmG.Rotation = 0
 wmG.Transparency = NumberSequence.new(0.85)
 wmG.Parent = watermark
-
 createWexsideLogo(watermark, 18, 3).Position = UDim2.new(0, 8, 0.5, -9)
-
 local wmText = Instance.new("TextLabel")
 wmText.Size = UDim2.new(1, -34, 1, 0)
 wmText.Position = UDim2.new(0, 32, 0, 0)
@@ -1158,7 +1197,6 @@ wmText.TextSize = 11
 wmText.TextXAlignment = Enum.TextXAlignment.Left
 wmText.ZIndex = 3
 wmText.Parent = watermark
-
 local fpsAccum, fpsFrames = 0, 0
 RunService.RenderStepped:Connect(function(dt)
     fpsAccum = fpsAccum + dt
@@ -1171,7 +1209,7 @@ RunService.RenderStepped:Connect(function(dt)
 end)
 
 -- ==========================================
--- ЛОГИКА: ATTACK AURA
+-- ATTACK AURA
 -- ==========================================
 local targetEntity = nil
 local attackAura = functions.Combat["Attack Aura"]
@@ -1249,7 +1287,6 @@ local jumpFunc = functions.Movement["Super Jump"]
 local flyFunc = functions.Movement["Fly"]
 
 local flyBodyVelocity, flyBodyGyro, flyConnection
-
 local function stopFly()
     if flyBodyVelocity then flyBodyVelocity:Destroy() end
     if flyBodyGyro then flyBodyGyro:Destroy() end
@@ -1258,7 +1295,6 @@ local function stopFly()
     local char = LocalPlayer.Character
     if char and char:FindFirstChild("Humanoid") then char.Humanoid.PlatformStand = false end
 end
-
 local function startFly()
     local char = LocalPlayer.Character
     if not char then return end
@@ -1466,73 +1502,56 @@ task.spawn(function()
 end)
 
 -- ==========================================
--- ОПТИМИЗАЦИЯ (ИСПРАВЛЕНА)
+-- ОПТИМИЗАЦИЯ
 -- ==========================================
--- v3.0: Не сканируем весь Workspace каждый кадр.
--- Вместо этого: собираем список один раз при включении,
--- отслеживаем новые объекты через DescendantAdded,
--- возвращаем оригинальные значения при выключении.
 local optFunc = functions.Visuals["Optimization"]
-local optTextures = {}    -- [instance] = originalTransparency
-local optEffects = {}     -- [instance] = originalEnabled
-local optParticles = {}   -- [instance] = originalEnabled
-local optConnection = nil
-local optScanned = false
+local optTextures, optEffects, optParticles = {}, {}, {}
+local optConnection, optScanned = nil, false
 
 local function optRegisterTextures(root)
     for _, d in ipairs(root:GetDescendants()) do
         if d:IsA("Decal") or d:IsA("Texture") then
             if d.Transparency < 1 and not optTextures[d] then
-                optTextures[d] = d.Transparency
-                d.Transparency = 1
+                optTextures[d] = d.Transparency; d.Transparency = 1
             end
         end
     end
 end
-
 local function optRegisterEffects()
     for _, e in ipairs(Lighting:GetChildren()) do
         if e:IsA("PostEffect") and e.Enabled and not optEffects[e] then
-            optEffects[e] = true
-            e.Enabled = false
+            optEffects[e] = true; e.Enabled = false
         end
     end
 end
-
 local function optRegisterParticles(root)
     for _, d in ipairs(root:GetDescendants()) do
         if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") then
             if d.Enabled and not optParticles[d] then
-                optParticles[d] = true
-                d.Enabled = false
+                optParticles[d] = true; d.Enabled = false
             end
         end
     end
 end
-
 local function optEnable()
     if optScanned then return end
     optScanned = true
     if optFunc.settings.textures then optRegisterTextures(Workspace) end
     if optFunc.settings.effects then optRegisterEffects() end
     if optFunc.settings.particles then optRegisterParticles(Workspace) end
-    -- Следим за новыми объектами
     optConnection = Workspace.DescendantAdded:Connect(function(d)
         if not optFunc.enabled then return end
         if optFunc.settings.textures and (d:IsA("Decal") or d:IsA("Texture")) then
             if d.Transparency < 1 and not optTextures[d] then
-                optTextures[d] = d.Transparency
-                d.Transparency = 1
+                optTextures[d] = d.Transparency; d.Transparency = 1
             end
         elseif optFunc.settings.particles and (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles")) then
             if d.Enabled and not optParticles[d] then
-                optParticles[d] = true
-                d.Enabled = false
+                optParticles[d] = true; d.Enabled = false
             end
         end
     end)
 end
-
 local function optDisable()
     optScanned = false
     if optConnection then optConnection:Disconnect(); optConnection = nil end
@@ -1540,22 +1559,18 @@ local function optDisable()
         if d and d.Parent then d.Transparency = t end
     end
     optTextures = {}
-    for e, _ in pairs(optEffects) do
+    for e in pairs(optEffects) do
         if e and e.Parent then e.Enabled = true end
     end
     optEffects = {}
-    for d, _ in pairs(optParticles) do
+    for d in pairs(optParticles) do
         if d and d.Parent then d.Enabled = true end
     end
     optParticles = {}
 end
-
 RunService.Heartbeat:Connect(function()
-    if optFunc.enabled then
-        optEnable()
-    elseif optScanned then
-        optDisable()
-    end
+    if optFunc.enabled then optEnable()
+    elseif optScanned then optDisable() end
 end)
 
 -- ==========================================
@@ -1571,7 +1586,6 @@ targetHud.Visible = false
 targetHud.Parent = hudGui
 corner(targetHud, 12); stroke(targetHud, Theme.Accent, 1.5, 0.2)
 gradient(targetHud, Theme.Glass, Theme.Background, 135)
-
 local targetHudName = Instance.new("TextLabel")
 targetHudName.Size = UDim2.new(1, -20, 0, 20)
 targetHudName.Position = UDim2.new(0, 10, 0, 6)
@@ -1582,20 +1596,17 @@ targetHudName.Font = Enum.Font.GothamBold
 targetHudName.TextSize = 13
 targetHudName.TextXAlignment = Enum.TextXAlignment.Left
 targetHudName.Parent = targetHud
-
 local targetHudBar = Instance.new("Frame")
 targetHudBar.Size = UDim2.new(1, -20, 0, 8)
 targetHudBar.Position = UDim2.new(0, 10, 0, 34)
 targetHudBar.BackgroundColor3 = Theme.Element
 targetHudBar.Parent = targetHud
 corner(targetHudBar, 4)
-
 local targetHudFill = Instance.new("Frame")
 targetHudFill.Size = UDim2.new(1, 0, 1, 0)
 targetHudFill.BackgroundColor3 = Theme.Success
 targetHudFill.Parent = targetHudBar
 corner(targetHudFill, 4); gradient(targetHudFill, Theme.Success, Theme.Accent, 0)
-
 local targetHudHP = Instance.new("TextLabel")
 targetHudHP.Size = UDim2.new(1, -20, 0, 14)
 targetHudHP.Position = UDim2.new(0, 10, 0, 46)
@@ -1648,7 +1659,5 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, gp)
     if gp then return end
-    if input.KeyCode == Enum.KeyCode.RightShift then
-        toggleMenu()
-    end
+    if input.KeyCode == Enum.KeyCode.RightShift then toggleMenu() end
 end)
